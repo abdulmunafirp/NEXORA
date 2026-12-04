@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Accounting Engine service host: journals, posting, general ledger and trial balance REST API, gRPC services and message listeners.</Description>
+    <UserSecretsId>nexora-engine-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.AccountingEngine.Infrastructure\Nexora.AccountingEngine.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.Protos\Nexora.Contracts.Protos.csproj" />
+  </ItemGroup>
+</Project>

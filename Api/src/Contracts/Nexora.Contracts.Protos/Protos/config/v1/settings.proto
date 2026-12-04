@@ -1,0 +1,55 @@
+// Configuration service contract (ConfigurationSettings.md §1.2 step 6).
+// Versioning: breaking changes go into a new package (nexora.config.v2); never renumber or reuse field numbers.
+// The caller forwards the user's bearer token. Organisation data is answered only for the token's organisation.
+syntax = "proto3";
+
+package nexora.config.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Config.V1";
+
+service SettingsService {
+  // Effective values (organisation -> global -> default) of the requested keys (all active keys when none are given).
+  rpc GetSettings (GetSettingsRequest) returns (GetSettingsReply);
+
+  // One cache layer for ISettingsProvider: with an empty organization_id the global layer (every active definition with
+  // its default and global value), otherwise the organisation's own values (empty for an inactive organisation).
+  rpc GetSettingLayer (GetSettingLayerRequest) returns (SettingLayerReply);
+}
+
+message GetSettingsRequest {
+  // Organisation id (GUID string); must be the caller's token organisation.
+  string organization_id = 1;
+  // Setting keys; empty = every active key.
+  repeated string keys = 2;
+}
+
+message EffectiveSetting {
+  string key = 1;
+  // JSON-encoded effective value.
+  string value_json = 2;
+  // Organization, Global or Default.
+  string source = 3;
+  string data_type = 4;
+}
+
+message GetSettingsReply {
+  repeated EffectiveSetting settings = 1;
+}
+
+message GetSettingLayerRequest {
+  // Empty for the global layer; otherwise the caller's token organisation.
+  string organization_id = 1;
+}
+
+message LayerEntry {
+  string key = 1;
+  // JSON-encoded value of this layer; empty when the layer has no value for the key (global layer only).
+  string value_json = 2;
+  // JSON-encoded default (global layer only).
+  string default_json = 3;
+  string data_type = 4;
+}
+
+message SettingLayerReply {
+  repeated LayerEntry entries = 1;
+}

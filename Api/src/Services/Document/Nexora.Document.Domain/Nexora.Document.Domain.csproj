@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Document domain model: attached files, their scan status and the download log (Phase 3 C9).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Domain\Nexora.BuildingBlocks.Domain.csproj" />
+  </ItemGroup>
+</Project>

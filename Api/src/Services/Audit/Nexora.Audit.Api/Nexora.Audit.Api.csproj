@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Audit service host: audit record consumer, query and integrity-check API.</Description>
+    <UserSecretsId>nexora-audit-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Audit.Infrastructure\Nexora.Audit.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+  </ItemGroup>
+</Project>

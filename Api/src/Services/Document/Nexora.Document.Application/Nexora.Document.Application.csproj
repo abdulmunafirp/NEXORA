@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Document use cases: upload with validation, list, download, remove, scanning; owner checks through the owning service.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Document.Domain\Nexora.Document.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Application\Nexora.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.IntegrationEvents\Nexora.Contracts.IntegrationEvents.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,114 @@
+// Accounting Configuration contract: Chart of Accounts lookups for the Accounting Engine (ChartOfAccounts.md §1.6, D4).
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+// The caller forwards the user's bearer token; data is answered only for the token's organisation.
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service AccountLookup {
+  // Batched validation of the accounts of one journal (up to 1000 ids). Unknown ids are returned with found = false.
+  rpc GetAccounts (GetAccountsRequest) returns (GetAccountsReply);
+
+  // The whole chart of the organisation (groups and accounts, inactive included) for ledger and trial balance views.
+  rpc GetChart (GetChartRequest) returns (GetChartReply);
+
+  // The accounts flagged as Opening balance difference and Retained earnings (Phase 2B, OpeningBalances.md §1.1); empty ids when none.
+  rpc GetFlaggedAccounts (GetFlaggedAccountsRequest) returns (GetFlaggedAccountsReply);
+}
+
+message GetAccountsRequest {
+  // Company (GUID string); must be the caller's token organisation.
+  string organization_id = 1;
+  // Ledger account ids (GUID strings).
+  repeated string account_ids = 2;
+}
+
+message AccountFacts {
+  string id = 1;
+  bool found = 2;
+  string code = 3;
+  string name = 4;
+  bool active = 5;
+  bool is_posting_allowed = 6;
+  // ASSET, LIABILITY, EQUITY, INCOME or EXPENSE.
+  string account_type_code = 7;
+  // Debit or Credit.
+  string normal_balance = 8;
+  // Cash, Bank, Receivable, Payable; empty when the account is not a control account.
+  string control_kind = 9;
+  string currency_code = 10;
+  // Phase 2B (additive): the account receives the opening-balance difference / the year-end result.
+  bool is_opening_difference = 11;
+  bool is_retained_earnings = 12;
+}
+
+message GetAccountsReply {
+  // One entry per requested id, in request order.
+  repeated AccountFacts accounts = 1;
+}
+
+message GetChartRequest {
+  string organization_id = 1;
+}
+
+message ChartGroup {
+  string id = 1;
+  // Empty for a root group.
+  string parent_id = 2;
+  string code = 3;
+  string name = 4;
+  string account_type_code = 5;
+  string path = 6;
+  int32 depth = 7;
+  bool active = 8;
+}
+
+message ChartAccount {
+  string id = 1;
+  string group_id = 2;
+  string code = 3;
+  string name = 4;
+  string account_type_code = 5;
+  string normal_balance = 6;
+  string statement_classification_code = 7;
+  bool active = 8;
+  // May receive postings (added for the journal form, C6).
+  bool is_posting_allowed = 9;
+  // Cash, Bank, Receivable, Payable; empty when the account is not a control account.
+  string control_kind = 10;
+  // Phase 2B (additive).
+  bool is_opening_difference = 11;
+  bool is_retained_earnings = 12;
+  // Phase 3 (additive, ReportingProjections.md §1.1): Operating, Investing, Financing, Cash or None.
+  string cash_flow_category = 13;
+  // Normal balance is the opposite of the account type's.
+  bool is_contra = 14;
+}
+
+// A statement classification (seeded reference data, ChartOfAccounts.md §1.2). Phase 3 (additive).
+message StatementClassificationInfo {
+  string code = 1;
+  string name = 2;
+  // ASSET, LIABILITY, EQUITY, INCOME or EXPENSE.
+  string account_type_code = 3;
+  int32 sort_order = 4;
+}
+
+message GetChartReply {
+  repeated ChartGroup groups = 1;
+  repeated ChartAccount accounts = 2;
+  // Phase 3 (additive): every statement classification, for the Reporting service's statements.
+  repeated StatementClassificationInfo classifications = 3;
+}
+
+message GetFlaggedAccountsRequest {
+  string organization_id = 1;
+}
+
+message GetFlaggedAccountsReply {
+  // GUID strings; empty when no account carries the flag.
+  string opening_difference_account_id = 1;
+  string retained_earnings_account_id = 2;
+}

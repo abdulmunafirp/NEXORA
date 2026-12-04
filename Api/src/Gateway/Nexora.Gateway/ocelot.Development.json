@@ -1,0 +1,246 @@
+{
+  "Routes": [
+    { "Key": "openapi-identity", "UpstreamPathTemplate": "/openapi/identity/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7111 } ] },
+    { "Key": "openapi-useradmin", "UpstreamPathTemplate": "/openapi/useradmin/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ] },
+    { "Key": "openapi-configuration", "UpstreamPathTemplate": "/openapi/configuration/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7141 } ] },
+    { "Key": "openapi-acctcfg", "UpstreamPathTemplate": "/openapi/acctcfg/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7151 } ] },
+    { "Key": "openapi-engine", "UpstreamPathTemplate": "/openapi/engine/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ] },
+    { "Key": "openapi-workflow", "UpstreamPathTemplate": "/openapi/workflow/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7171 } ] },
+    { "Key": "openapi-document", "UpstreamPathTemplate": "/openapi/document/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7201 } ] },
+    { "Key": "openapi-notification", "UpstreamPathTemplate": "/openapi/notification/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7191 } ] },
+    { "Key": "openapi-reporting", "UpstreamPathTemplate": "/openapi/reporting/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7181 } ] },
+    { "Key": "openapi-audit", "UpstreamPathTemplate": "/openapi/audit/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7131 } ] },
+    { "Key": "openapi-sample", "UpstreamPathTemplate": "/openapi/sample/v1.json", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/openapi/v1.json", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7101 } ] },
+    {
+      "Key": "auth",
+      "UpstreamPathTemplate": "/api/auth/{everything}",
+      "UpstreamHttpMethod": [ "Post" ],
+      "DownstreamPathTemplate": "/api/auth/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7111 } ],
+      "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" }
+    },
+    {
+      "Key": "identity",
+      "UpstreamPathTemplate": "/api/v1/identity/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/identity/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7111 } ],
+      "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" },
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "sample-items",
+      "UpstreamPathTemplate": "/api/v1/sample-items",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/sample-items",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7101 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "sample-items-by-id",
+      "UpstreamPathTemplate": "/api/v1/sample-items/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Delete" ],
+      "DownstreamPathTemplate": "/api/v1/sample-items/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7101 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "audit",
+      "UpstreamPathTemplate": "/api/v1/audit/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/audit/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7131 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "settings",
+      "UpstreamPathTemplate": "/api/v1/settings/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Delete" ],
+      "DownstreamPathTemplate": "/api/v1/settings/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7141 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    { "Key": "accounts-events", "UpstreamPathTemplate": "/api/v1/accounts/events/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/events/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7151 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-chart", "UpstreamPathTemplate": "/api/v1/accounts/chart/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/chart/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7151 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-years", "UpstreamPathTemplate": "/api/v1/accounts/years/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/years/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7151 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-years-root", "UpstreamPathTemplate": "/api/v1/accounts/years", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/years", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7151 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-journals-root", "UpstreamPathTemplate": "/api/v1/accounts/journals", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/journals", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-journals", "UpstreamPathTemplate": "/api/v1/accounts/journals/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/journals/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-parties-root", "UpstreamPathTemplate": "/api/v1/accounts/parties", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/parties", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-parties", "UpstreamPathTemplate": "/api/v1/accounts/parties/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/parties/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-open-items-root", "UpstreamPathTemplate": "/api/v1/accounts/open-items", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/accounts/open-items", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-open-items", "UpstreamPathTemplate": "/api/v1/accounts/open-items/{everything}", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/open-items/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-bank-accounts-root", "UpstreamPathTemplate": "/api/v1/accounts/bank-accounts", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/bank-accounts", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-bank-accounts", "UpstreamPathTemplate": "/api/v1/accounts/bank-accounts/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/bank-accounts/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-opening-balances-root", "UpstreamPathTemplate": "/api/v1/accounts/opening-balances", "UpstreamHttpMethod": [ "Get", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/opening-balances", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-opening-balances", "UpstreamPathTemplate": "/api/v1/accounts/opening-balances/{everything}", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/opening-balances/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-posting-exceptions-root", "UpstreamPathTemplate": "/api/v1/accounts/posting-exceptions", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/accounts/posting-exceptions", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-posting-exceptions", "UpstreamPathTemplate": "/api/v1/accounts/posting-exceptions/{everything}", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/posting-exceptions/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-posting-reconciliation", "UpstreamPathTemplate": "/api/v1/accounts/posting-reconciliation", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/accounts/posting-reconciliation", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-allocations-root", "UpstreamPathTemplate": "/api/v1/accounts/allocations", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/allocations", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-allocations", "UpstreamPathTemplate": "/api/v1/accounts/allocations/{everything}", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/allocations/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-bank-reconciliations-root", "UpstreamPathTemplate": "/api/v1/accounts/bank-reconciliations", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/bank-reconciliations", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-bank-reconciliations", "UpstreamPathTemplate": "/api/v1/accounts/bank-reconciliations/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/bank-reconciliations/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-vouchers-root", "UpstreamPathTemplate": "/api/v1/accounts/vouchers", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/vouchers", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-vouchers", "UpstreamPathTemplate": "/api/v1/accounts/vouchers/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/accounts/vouchers/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "workflow", "UpstreamPathTemplate": "/api/v1/workflow/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/workflow/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7171 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-ledger-root", "UpstreamPathTemplate": "/api/v1/accounts/ledger", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/accounts/ledger", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-ledger", "UpstreamPathTemplate": "/api/v1/accounts/ledger/{everything}", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/accounts/ledger/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-trial-balance-root", "UpstreamPathTemplate": "/api/v1/accounts/trial-balance", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/accounts/trial-balance", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-trial-balance", "UpstreamPathTemplate": "/api/v1/accounts/trial-balance/{everything}", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/accounts/trial-balance/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7161 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "documents", "UpstreamPathTemplate": "/api/v1/documents", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/documents", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7201 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "documents-all", "UpstreamPathTemplate": "/api/v1/documents/{everything}", "UpstreamHttpMethod": [ "Get", "Delete" ], "DownstreamPathTemplate": "/api/v1/documents/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7201 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "notifications", "UpstreamPathTemplate": "/api/v1/notifications", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/notifications", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7191 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "notifications-all", "UpstreamPathTemplate": "/api/v1/notifications/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put", "Delete" ], "DownstreamPathTemplate": "/api/v1/notifications/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7191 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "reports", "UpstreamPathTemplate": "/api/v1/reports/{everything}", "UpstreamHttpMethod": [ "Get", "Post", "Put" ], "DownstreamPathTemplate": "/api/v1/reports/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7181 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "accounts-periods", "UpstreamPathTemplate": "/api/v1/accounts/periods/{everything}", "UpstreamHttpMethod": [ "Get", "Post" ], "DownstreamPathTemplate": "/api/v1/accounts/periods/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7151 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    {
+      "Key": "organizations",
+      "UpstreamPathTemplate": "/api/v1/organizations",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organizations",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "organizations-by-path",
+      "UpstreamPathTemplate": "/api/v1/organizations/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organizations/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "organization-unit-types",
+      "UpstreamPathTemplate": "/api/v1/organization-unit-types",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organization-unit-types",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "organization-unit-types-by-path",
+      "UpstreamPathTemplate": "/api/v1/organization-unit-types/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organization-unit-types/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "users",
+      "UpstreamPathTemplate": "/api/v1/users",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/users",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "users-by-path",
+      "UpstreamPathTemplate": "/api/v1/users/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/users/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "me-login-history",
+      "UpstreamPathTemplate": "/api/v1/me/login-history",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/me/login-history",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7111 } ],
+      "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" },
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    { "Key": "me-avatar", "UpstreamPathTemplate": "/api/v1/me/avatar", "UpstreamHttpMethod": [ "Get", "Put", "Delete" ], "DownstreamPathTemplate": "/api/v1/me/avatar", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "me-login-history-export", "UpstreamPathTemplate": "/api/v1/me/login-history/export", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/me/login-history/export", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7111 } ], "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" }, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    {
+      "Key": "me",
+      "UpstreamPathTemplate": "/api/v1/me",
+      "UpstreamHttpMethod": [ "Get", "Put" ],
+      "DownstreamPathTemplate": "/api/v1/me",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "roles",
+      "UpstreamPathTemplate": "/api/v1/roles",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/roles",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "roles-by-path",
+      "UpstreamPathTemplate": "/api/v1/roles/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/roles/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "permissions",
+      "UpstreamPathTemplate": "/api/v1/permissions",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/permissions",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "menu-items",
+      "UpstreamPathTemplate": "/api/v1/menu-items",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/menu-items",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "menu-items-by-path",
+      "UpstreamPathTemplate": "/api/v1/menu-items/{everything}",
+      "UpstreamHttpMethod": [ "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/menu-items/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "me-permissions",
+      "UpstreamPathTemplate": "/api/v1/me/permissions",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/me/permissions",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "currencies",
+      "UpstreamPathTemplate": "/api/v1/currencies",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/currencies",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    }
+  ],
+  "GlobalConfiguration": {
+    "BaseUrl": "http://localhost:7000",
+    "RequestIdKey": "X-Correlation-ID"
+  }
+}

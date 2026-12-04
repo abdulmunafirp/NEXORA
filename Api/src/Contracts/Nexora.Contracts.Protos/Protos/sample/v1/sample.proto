@@ -1,0 +1,24 @@
+// Sample service internal gRPC contract (template for NEXORA service-to-service calls).
+// Versioning: breaking changes go into a new package (nexora.sample.v2); never renumber or reuse field numbers.
+syntax = "proto3";
+
+package nexora.sample.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Sample.V1";
+
+service SampleItems {
+  // Returns a single sample item by identifier.
+  rpc GetSampleItem (GetSampleItemRequest) returns (SampleItemReply);
+}
+
+message GetSampleItemRequest {
+  // Item identifier (GUID string).
+  string id = 1;
+}
+
+message SampleItemReply {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string status = 4;
+}

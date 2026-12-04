@@ -1,0 +1,55 @@
+// User Administration directory contract for the Notification service (Notifications.md §1.3, §1.9; Phase 3 C7, N3 / N10).
+// Versioning: breaking changes go into a new package (nexora.useradmin.v2); never renumber or reuse field numbers.
+// Service tokens only, with the permission admin.directory.resolve in the token; user tokens are refused.
+syntax = "proto3";
+
+package nexora.useradmin.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.UserAdmin.V1";
+
+service UserDirectory {
+  // Active users holding the role in the organisation (active role, user assigned to the organisation).
+  rpc ListRoleHolders (ListRoleHoldersRequest) returns (UserIdsReply);
+
+  // Active users holding the permission in the organisation through an active role (System Administrators included).
+  rpc ListUsersWithPermission (ListUsersWithPermissionRequest) returns (UserIdsReply);
+
+  // Contact details of all users, paged by user id (contacts projection backfill).
+  rpc ListContacts (ListContactsRequest) returns (ListContactsReply);
+}
+
+message ListRoleHoldersRequest {
+  string organization_id = 1;
+  string role_id = 2;
+}
+
+message ListUsersWithPermissionRequest {
+  string organization_id = 1;
+  string permission_key = 2;
+}
+
+message UserIdsReply {
+  repeated string user_ids = 1;
+}
+
+message ListContactsRequest {
+  // Last user id of the previous page (GUID string); empty for the first page.
+  string after_user_id = 1;
+  // Page size, 1-500.
+  int32 limit = 2;
+}
+
+message UserContact {
+  string user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  string email = 4;
+  bool active = 5;
+  repeated string organization_ids = 6;
+}
+
+message ListContactsReply {
+  repeated UserContact contacts = 1;
+  // True when no further page exists.
+  bool is_last = 2;
+}

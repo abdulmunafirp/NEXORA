@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Wolverine + RabbitMQ messaging: transactional outbox, durable inbox, idempotent consumers, retry and dead-letter policies.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="WolverineFx" />
+    <PackageReference Include="WolverineFx.RabbitMQ" />
+    <PackageReference Include="WolverineFx.EntityFrameworkCore" />
+    <PackageReference Include="WolverineFx.Postgresql" />
+    <PackageReference Include="WolverineFx.FluentValidation" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.BuildingBlocks.Infrastructure\Nexora.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Nexora.BuildingBlocks.Security\Nexora.BuildingBlocks.Security.csproj" />
+    <ProjectReference Include="..\..\Contracts\Nexora.Contracts.IntegrationEvents\Nexora.Contracts.IntegrationEvents.csproj" />
+  </ItemGroup>
+</Project>

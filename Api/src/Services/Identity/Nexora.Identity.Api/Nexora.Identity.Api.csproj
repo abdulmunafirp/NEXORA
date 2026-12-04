@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Identity service host: forms login, token refresh, logout and change password (JWT bearer issuer) and message listeners.</Description>
+    <UserSecretsId>nexora-identity-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Identity.Infrastructure\Nexora.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,198 @@
+// Accounting Engine contract: the ledger feed for the Reporting service (ReportingProjections.md §1.2, P3-Q1).
+// Backfill, rebuild and reconciliation read the posted ledger through these calls; ongoing changes arrive as the events
+// LedgerEntriesPostedV1, OpenItemChangedV1 and AllocationChangedV1 (C5).
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+// Service tokens only (permission accounts.ledger.feed); every read filters by the requested organisation.
+// Amounts are invariant-culture decimal strings in the base currency; dates are ISO yyyy-MM-dd; ids are GUID strings.
+// Author: admin@nexroa.com · Copyright (c) 2026 NEXORA
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service LedgerFeed {
+  // Posted GL rows of a company in GL id order (UUID v7), after after_id, at most limit rows.
+  rpc GetEntries (GetFeedPageRequest) returns (GetEntriesReply);
+
+  // Open items of a company in id order, after after_id, at most limit rows.
+  rpc GetOpenItems (GetFeedPageRequest) returns (GetOpenItemsReply);
+
+  // Parties of a company (no tax id).
+  rpc GetParties (GetPartiesRequest) returns (GetPartiesReply);
+
+  // Balance totals per account, branch and period (engine.account_balances); every period when period_ids is empty.
+  rpc GetBalances (GetBalancesRequest) returns (GetBalancesReply);
+
+  // Phase 3 C2 (additive, D1): number of posted GL rows of the company and the newest posting time – the Reporting
+  // service's freshness probe and reconciliation head check. Called by background workers only, never by reports.
+  rpc GetHead (GetHeadRequest) returns (GetHeadReply);
+
+  // Phase 3 C2 remediation (additive): the canonical GL rows of the company for the given GL ids. Ids that do not exist
+  // in the company are left out of the reply. At most 5000 ids per request (more is refused with INVALID_ARGUMENT,
+  // never truncated). The Reporting rebuild verifies its live candidate rows with this call while it holds the swap lock.
+  rpc GetEntriesByIds (GetEntriesByIdsRequest) returns (GetEntriesByIdsReply);
+
+  // Phase 3 C5 (additive, E-C5-1): allocations of a company in id order (created and reversed), after after_id, at most
+  // limit rows – the Reporting rebuild and reconciliation of the allocation history.
+  rpc GetAllocations (GetFeedPageRequest) returns (GetAllocationsReply);
+}
+
+message GetEntriesByIdsRequest {
+  string organization_id = 1;
+  repeated string gl_entry_ids = 2;
+}
+
+message GetEntriesByIdsReply {
+  // In GL id order; same row shape as GetEntries.
+  repeated FeedEntry entries = 1;
+}
+
+message GetHeadRequest {
+  string organization_id = 1;
+}
+
+message GetHeadReply {
+  int64 entry_count = 1;
+  // ISO 8601 with offset; empty when the company has no GL rows.
+  string last_posted_at = 2;
+}
+
+message GetFeedPageRequest {
+  string organization_id = 1;
+  // Last id of the previous page; empty for the first page.
+  string after_id = 2;
+  // Page size (1..5000; larger values are reduced to the server maximum).
+  int32 limit = 3;
+}
+
+message FeedEntry {
+  string gl_entry_id = 1;
+  string journal_id = 2;
+  string journal_number = 3;
+  // General, Reversal, Receipt, Payment, Contra, Opening, Closing or Auto.
+  string journal_type = 4;
+  // For a reversal: the journal type of the reversed journal; empty otherwise.
+  string reversal_of_journal_type = 5;
+  string reversal_of_journal_id = 6;
+  string posting_date = 7;
+  string period_id = 8;
+  string year_id = 9;
+  string header_unit_id = 10;
+  string unit_id = 11;
+  string ledger_account_id = 12;
+  int32 line_no = 13;
+  string party_id = 14;
+  string document_ref = 15;
+  string description = 16;
+  string base_debit = 17;
+  string base_credit = 18;
+  string source_module = 19;
+  string source_document_type = 20;
+  string source_document_id = 21;
+  // ISO 8601 date and time with offset.
+  string posted_at = 22;
+  string posted_by_user_id = 23;
+  // Phase 3 C5 (additive, E-C5-2): journal header details for the registers; empty when not set.
+  string narration = 24;
+  // Bank or Cash for vouchers.
+  string voucher_mode = 25;
+  // The ledger accounts of the voucher's bank / cash account and of a Contra voucher's other account.
+  string bank_account_id = 26;
+  string counter_bank_account_id = 27;
+  string instrument_no = 28;
+  string instrument_date = 29;
+  string payee = 30;
+  string header_party_id = 31;
+}
+
+message GetEntriesReply {
+  repeated FeedEntry entries = 1;
+  string last_id = 2;
+  bool has_more = 3;
+}
+
+message FeedOpenItem {
+  string id = 1;
+  string unit_id = 2;
+  string party_id = 3;
+  string ledger_account_id = 4;
+  string journal_id = 5;
+  string journal_number = 6;
+  // Invoice, CreditNote, Advance or Opening.
+  string kind = 7;
+  // Dr or Cr.
+  string side = 8;
+  string document_ref = 9;
+  string document_date = 10;
+  string due_date = 11;
+  string original_amount = 12;
+  string open_amount = 13;
+  // Open, PartlyAllocated, Settled or Reversed.
+  string status = 14;
+  int32 version = 15;
+}
+
+message GetOpenItemsReply {
+  repeated FeedOpenItem items = 1;
+  string last_id = 2;
+  bool has_more = 3;
+}
+
+message FeedAllocation {
+  string id = 1;
+  string party_id = 2;
+  string debit_open_item_id = 3;
+  string credit_open_item_id = 4;
+  string amount = 5;
+  // Manual or Voucher.
+  string source = 6;
+  string journal_id = 7;
+  // ISO 8601 date and time with offset.
+  string allocated_at = 8;
+  // Empty while the allocation is active.
+  string reversed_at = 9;
+  // 1 created, 2 reversed.
+  int32 version = 10;
+}
+
+message GetAllocationsReply {
+  repeated FeedAllocation allocations = 1;
+  string last_id = 2;
+  bool has_more = 3;
+}
+
+message GetPartiesRequest {
+  string organization_id = 1;
+}
+
+message FeedParty {
+  string id = 1;
+  // Customer, Supplier or Both.
+  string party_type = 2;
+  string code = 3;
+  string name = 4;
+  string category = 5;
+  bool active = 6;
+}
+
+message GetPartiesReply {
+  repeated FeedParty parties = 1;
+}
+
+message GetBalancesRequest {
+  string organization_id = 1;
+  repeated string period_ids = 2;
+}
+
+message FeedBalance {
+  string ledger_account_id = 1;
+  string unit_id = 2;
+  string period_id = 3;
+  string debit_total = 4;
+  string credit_total = 5;
+}
+
+message GetBalancesReply {
+  repeated FeedBalance balances = 1;
+}

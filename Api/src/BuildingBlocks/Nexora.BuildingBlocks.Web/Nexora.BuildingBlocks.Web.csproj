@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>ASP.NET Core service defaults: global error handling, security headers, CORS, health checks, OpenAPI.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.BuildingBlocks.Security\Nexora.BuildingBlocks.Security.csproj" />
+    <ProjectReference Include="..\Nexora.BuildingBlocks.Observability\Nexora.BuildingBlocks.Observability.csproj" />
+  </ItemGroup>
+</Project>

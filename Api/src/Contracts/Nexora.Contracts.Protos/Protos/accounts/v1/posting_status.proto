@@ -1,0 +1,43 @@
+// Accounting Engine contract: pending journals and account activity for Accounting Configuration
+// (FinancialPeriods.md §1.3, ChartOfAccounts.md §1.4).
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+// The caller forwards the user's bearer token; data is answered only for the token's organisation, for the whole
+// company (branch data scopes do not apply: a close or a deactivation concerns every branch).
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service PostingStatus {
+  // Journals dated in the period that still wait for approval or posting.
+  rpc GetPendingForPeriod (GetPendingForPeriodRequest) returns (PendingForPeriodReply);
+
+  // Postings, balance and pending journals of one account.
+  rpc GetAccountActivity (GetAccountActivityRequest) returns (AccountActivityReply);
+}
+
+message GetPendingForPeriodRequest {
+  string organization_id = 1;
+  string period_id = 2;
+}
+
+message PendingForPeriodReply {
+  int32 submitted = 1;
+  int32 under_approval = 2;
+  int32 approved = 3;
+  // Phase 2B (additive): open posting exceptions whose document date falls in the period (P2B-Q10).
+  int32 open_exceptions = 4;
+}
+
+message GetAccountActivityRequest {
+  string organization_id = 1;
+  string account_id = 2;
+}
+
+message AccountActivityReply {
+  bool has_postings = 1;
+  bool balance_is_zero = 2;
+  // Submitted, under approval or approved journals with a line on the account.
+  int32 pending_journal_count = 3;
+}

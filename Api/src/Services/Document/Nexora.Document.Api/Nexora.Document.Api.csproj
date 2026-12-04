@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Document service host: attachment upload / list / download / remove REST API, scan and sweep workers (Phase 3).</Description>
+    <UserSecretsId>nexora-document-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Document.Infrastructure\Nexora.Document.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.Protos\Nexora.Contracts.Protos.csproj" />
+  </ItemGroup>
+</Project>

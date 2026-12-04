@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Sample service host: REST API, gRPC endpoint and message listeners.</Description>
+    <UserSecretsId>nexora-sample-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Sample.Infrastructure\Nexora.Sample.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.Protos\Nexora.Contracts.Protos.csproj" />
+  </ItemGroup>
+</Project>

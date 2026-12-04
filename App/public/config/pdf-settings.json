@@ -1,0 +1,47 @@
+{
+  "company": {
+    "name": "YOA Jewel Designs Pvt Ltd",
+    "logo": "/branding/logo.png",
+    "addressLines": ["INKEL Limited Educity", "Oorakam, Melmuri (PO),", "Karathode, Panakkad,", "Malappuram, Kerala - 676519"],
+    "phone": "+91 9207500 916",
+    "email": "designs@yoajewel.com",
+    "website": null,
+    "taxId": { "label": "GSTIN", "value": "32AACCY0122C1Z6" },
+    "extraLines": []
+  },
+  "page": {
+    "size": "A4",
+    "orientation": "landscape",
+    "marginsMm": { "top": 11, "right": 11, "bottom": 14, "left": 11 }
+  },
+  "header": {
+    "visible": true,
+    "layout": "logo-left",
+    "heightMm": 46,
+    "backgroundColor": "#FBEDE0",
+    "backgroundImage": "/branding/header-background.jpg",
+    "accentImage": "/branding/header-accent.png",
+    "logoWidthMm": 46,
+    "detailsWidthMm": 72,
+    "textColor": "#1B2533",
+    "fontSize": 9,
+    "show": { "name": true, "address": true, "contact": true, "taxId": true }
+  },
+  "footer": {
+    "text": "© {year} {company}. All rights reserved.",
+    "pageNumbers": true
+  },
+  "exports": {
+    "accounts.ledger": { "page": { "orientation": "landscape" } },
+    "reports.trial-balance": { "page": { "orientation": "landscape" } },
+    "reports.general-ledger": { "page": { "orientation": "landscape" } },
+    "reports.account-ledger": { "page": { "orientation": "landscape" } },
+    "reports.journal-register": { "page": { "orientation": "landscape" } },
+    "reports.voucher-register": { "page": { "orientation": "landscape" } },
+    "reports.transaction-summary": { "page": { "orientation": "portrait" } },
+    "reports.receivable-ageing": { "page": { "orientation": "landscape" } },
+    "reports.payable-ageing": { "page": { "orientation": "landscape" } },
+    "reports.receivable-statement": { "page": { "orientation": "portrait" } },
+    "reports.payable-statement": { "page": { "orientation": "portrait" } }
+  }
+}

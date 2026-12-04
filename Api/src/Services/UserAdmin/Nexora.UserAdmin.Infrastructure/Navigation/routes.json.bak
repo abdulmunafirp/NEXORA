@@ -1,0 +1,26 @@
+{
+  "description": "NEXORA frontend route registry (RolePermissionManagement.md §1.2, S4-Q2). Source of truth for the routes menu items may point to and the permission each page requires. User Administration embeds an identical copy (Nexora.UserAdmin.Infrastructure/Navigation/routes.json); tests/frontend/Check-FrontendRules.ps1 fails when the two differ or when app/router/routeConfig.tsx disagrees.",
+  "routes": [
+    { "path": "/", "title": "Overview", "permission": null },
+    { "path": "/administration/users", "title": "Users", "permission": "admin.user.view" },
+    { "path": "/administration/organizations", "title": "Organisations", "permission": "admin.organization.view" },
+    { "path": "/administration/roles", "title": "Roles", "permission": "admin.role.view" },
+    { "path": "/administration/audit-log", "title": "Audit log", "permission": "audit.record.view" },
+    { "path": "/administration/settings", "title": "Settings", "permission": "config.setting.view" },
+    { "path": "/administration/menu", "title": "Menu configuration", "permission": "admin.menu.configure" },
+    { "path": "/accounts/chart", "title": "Chart of accounts", "permission": "accounts.coa.view" },
+    { "path": "/accounts/periods", "title": "Years and periods", "permission": "accounts.year.view" },
+    { "path": "/accounts/journals", "title": "Journals", "permission": "accounts.journal.view" },
+    { "path": "/accounts/vouchers", "title": "Vouchers", "permission": "accounts.voucher.view" },
+    { "path": "/accounts/parties", "title": "Customers and suppliers", "permission": "accounts.party.view" },
+    { "path": "/accounts/bank-accounts", "title": "Bank and cash accounts", "permission": "accounts.bank.view" },
+    { "path": "/accounts/bank-reconciliation", "title": "Bank reconciliation", "permission": "accounts.bank.reconcile" },
+    { "path": "/accounts/opening-balances", "title": "Opening balances", "permission": "accounts.opening.view" },
+    { "path": "/accounts/event-mappings", "title": "Accounting event mappings", "permission": "accounts.event.view" },
+    { "path": "/accounts/posting-exceptions", "title": "Posting exceptions", "permission": "accounts.posting-exception.view" },
+    { "path": "/accounts/approvals", "title": "My approvals", "permission": "workflow.approval.view" },
+    { "path": "/accounts/approval-rules", "title": "Approval rules", "permission": "workflow.rule.view" },
+    { "path": "/accounts/ledger", "title": "General ledger", "permission": "accounts.ledger.view" },
+    { "path": "/accounts/trial-balance", "title": "Trial balance", "permission": "accounts.trial-balance.view" }
+  ]
+}

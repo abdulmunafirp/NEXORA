@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Application-layer abstractions: response envelope, paging, exceptions, unit of work, publishing, caching, current user.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.BuildingBlocks.Domain\Nexora.BuildingBlocks.Domain.csproj" />
+  </ItemGroup>
+</Project>

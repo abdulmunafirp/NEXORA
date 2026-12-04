@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Accounting Configuration domain model: organisation projection, Chart of Accounts and financial calendar.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Domain\Nexora.BuildingBlocks.Domain.csproj" />
+  </ItemGroup>
+</Project>

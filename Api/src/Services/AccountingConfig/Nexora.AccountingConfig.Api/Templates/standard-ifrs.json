@@ -1,0 +1,53 @@
+{
+  "code": "STANDARD-IFRS",
+  "version": 1,
+  "name": "Standard chart (IFRS-style)",
+  "accountingStandard": "IFRS",
+  "description": "A general-purpose IFRS-style chart for a trading or service company: current and non-current assets and liabilities, equity, revenue, cost of sales and operating expenses. Edit freely after applying.",
+  "lines": [
+    { "kind": "Group", "code": "1100", "name": "Current assets", "type": "ASSET" },
+    { "kind": "Group", "code": "1110", "name": "Cash and cash equivalents", "parent": "1100" },
+    { "kind": "Account", "code": "1111", "name": "Cash on hand", "parent": "1110", "classification": "CURRENT_ASSET", "cashFlow": "Cash", "control": "Cash" },
+    { "kind": "Account", "code": "1112", "name": "Bank", "parent": "1110", "classification": "CURRENT_ASSET", "cashFlow": "Cash", "control": "Bank" },
+    { "kind": "Group", "code": "1120", "name": "Trade receivables", "parent": "1100" },
+    { "kind": "Account", "code": "1121", "name": "Trade receivables", "parent": "1120", "classification": "CURRENT_ASSET", "control": "Receivable" },
+    { "kind": "Group", "code": "1130", "name": "Inventories", "parent": "1100" },
+    { "kind": "Account", "code": "1131", "name": "Inventory", "parent": "1130", "classification": "CURRENT_ASSET" },
+    { "kind": "Group", "code": "1140", "name": "Prepayments", "parent": "1100" },
+    { "kind": "Account", "code": "1141", "name": "Prepaid expenses", "parent": "1140", "classification": "CURRENT_ASSET" },
+    { "kind": "Group", "code": "1500", "name": "Non-current assets", "type": "ASSET" },
+    { "kind": "Group", "code": "1510", "name": "Property, plant and equipment", "parent": "1500" },
+    { "kind": "Account", "code": "1511", "name": "Equipment", "parent": "1510", "classification": "NON_CURRENT_ASSET", "cashFlow": "Investing" },
+    { "kind": "Account", "code": "1519", "name": "Accumulated depreciation", "parent": "1510", "classification": "NON_CURRENT_ASSET", "cashFlow": "Investing", "contra": true },
+
+    { "kind": "Group", "code": "2100", "name": "Current liabilities", "type": "LIABILITY" },
+    { "kind": "Account", "code": "2111", "name": "Trade payables", "parent": "2100", "classification": "CURRENT_LIABILITY", "control": "Payable" },
+    { "kind": "Account", "code": "2121", "name": "Accrued expenses", "parent": "2100", "classification": "CURRENT_LIABILITY" },
+    { "kind": "Account", "code": "2131", "name": "Tax payable", "parent": "2100", "classification": "CURRENT_LIABILITY" },
+    { "kind": "Account", "code": "2141", "name": "Customer advances", "parent": "2100", "classification": "CURRENT_LIABILITY" },
+    { "kind": "Group", "code": "2500", "name": "Non-current liabilities", "type": "LIABILITY" },
+    { "kind": "Account", "code": "2511", "name": "Long-term borrowings", "parent": "2500", "classification": "NON_CURRENT_LIABILITY", "cashFlow": "Financing" },
+
+    { "kind": "Group", "code": "3000", "name": "Equity", "type": "EQUITY" },
+    { "kind": "Account", "code": "3100", "name": "Share capital", "parent": "3000", "classification": "EQUITY" },
+    { "kind": "Account", "code": "3200", "name": "Retained earnings", "parent": "3000", "classification": "EQUITY" },
+
+    { "kind": "Group", "code": "4000", "name": "Revenue", "type": "INCOME" },
+    { "kind": "Account", "code": "4100", "name": "Sales revenue", "parent": "4000", "classification": "REVENUE" },
+    { "kind": "Account", "code": "4200", "name": "Service revenue", "parent": "4000", "classification": "REVENUE" },
+    { "kind": "Group", "code": "4900", "name": "Other income", "type": "INCOME" },
+    { "kind": "Account", "code": "4910", "name": "Other income", "parent": "4900", "classification": "OTHER_INCOME" },
+
+    { "kind": "Group", "code": "5000", "name": "Cost of sales", "type": "EXPENSE" },
+    { "kind": "Account", "code": "5100", "name": "Cost of goods sold", "parent": "5000", "classification": "COST_OF_SALES" },
+    { "kind": "Group", "code": "6000", "name": "Operating expenses", "type": "EXPENSE" },
+    { "kind": "Account", "code": "6100", "name": "Salaries", "parent": "6000", "classification": "OPERATING_EXPENSE" },
+    { "kind": "Account", "code": "6200", "name": "Rent", "parent": "6000", "classification": "OPERATING_EXPENSE" },
+    { "kind": "Account", "code": "6300", "name": "Utilities", "parent": "6000", "classification": "OPERATING_EXPENSE" },
+    { "kind": "Account", "code": "6400", "name": "Depreciation", "parent": "6000", "classification": "OPERATING_EXPENSE" },
+    { "kind": "Group", "code": "7000", "name": "Finance costs", "type": "EXPENSE" },
+    { "kind": "Account", "code": "7100", "name": "Interest expense", "parent": "7000", "classification": "FINANCE_COST" },
+    { "kind": "Group", "code": "8000", "name": "Income tax", "type": "EXPENSE" },
+    { "kind": "Account", "code": "8100", "name": "Income tax expense", "parent": "8000", "classification": "TAX_EXPENSE" }
+  ]
+}

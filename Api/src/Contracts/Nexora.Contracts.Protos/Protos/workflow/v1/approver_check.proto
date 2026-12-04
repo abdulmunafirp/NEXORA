@@ -1,0 +1,87 @@
+// User Administration contract: role facts for the Workflow service (ApprovalWorkflow.md §1.4).
+// Versioning: breaking changes go into a new package (nexora.workflow.v2); never renumber or reuse field numbers.
+// The caller forwards the user's bearer token (no service identity exists, Phase2A_Sprint6_Plan.md C1); answers are
+// given only for the token's organisation and always come from the database, never from the permission cache.
+syntax = "proto3";
+
+package nexora.workflow.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Workflow.V1";
+
+service ApproverCheck {
+  // Whether the user is active and holds the role in the organisation.
+  rpc HoldsRole (HoldsRoleRequest) returns (HoldsRoleReply);
+
+  // Active roles the user holds in the organisation.
+  rpc GetUserRoles (GetUserRolesRequest) returns (GetUserRolesReply);
+
+  // Active users holding the role in the organisation.
+  rpc GetRoleHolders (GetRoleHoldersRequest) returns (GetRoleHoldersReply);
+
+  // Active roles that can be assigned in the organisation.
+  rpc ListRoles (ListRolesRequest) returns (ListRolesReply);
+
+  // Display names of users assigned to the organisation (unknown ids are left out).
+  rpc GetUserNames (GetUserNamesRequest) returns (GetUserNamesReply);
+}
+
+message HoldsRoleRequest {
+  string user_id = 1;
+  string role_id = 2;
+  string organization_id = 3;
+}
+
+message HoldsRoleReply {
+  bool holds = 1;
+}
+
+message GetUserRolesRequest {
+  string user_id = 1;
+  string organization_id = 2;
+}
+
+message GetUserRolesReply {
+  repeated string role_ids = 1;
+}
+
+message GetRoleHoldersRequest {
+  string role_id = 1;
+  string organization_id = 2;
+}
+
+message RoleHolder {
+  string user_id = 1;
+  string display_name = 2;
+}
+
+message GetRoleHoldersReply {
+  repeated RoleHolder holders = 1;
+}
+
+message ListRolesRequest {
+  string organization_id = 1;
+}
+
+message ApproverRole {
+  string id = 1;
+  string name = 2;
+  string code = 3;
+}
+
+message ListRolesReply {
+  repeated ApproverRole roles = 1;
+}
+
+message GetUserNamesRequest {
+  repeated string user_ids = 1;
+  string organization_id = 2;
+}
+
+message UserName {
+  string user_id = 1;
+  string display_name = 2;
+}
+
+message GetUserNamesReply {
+  repeated UserName users = 1;
+}

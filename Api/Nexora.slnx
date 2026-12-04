@@ -1,0 +1,86 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Nexora.BuildingBlocks.Application/Nexora.BuildingBlocks.Application.csproj" />
+    <Project Path="src/BuildingBlocks/Nexora.BuildingBlocks.Domain/Nexora.BuildingBlocks.Domain.csproj" />
+    <Project Path="src/BuildingBlocks/Nexora.BuildingBlocks.Infrastructure/Nexora.BuildingBlocks.Infrastructure.csproj" />
+    <Project Path="src/BuildingBlocks/Nexora.BuildingBlocks.Messaging/Nexora.BuildingBlocks.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/Nexora.BuildingBlocks.Observability/Nexora.BuildingBlocks.Observability.csproj" />
+    <Project Path="src/BuildingBlocks/Nexora.BuildingBlocks.Security/Nexora.BuildingBlocks.Security.csproj" />
+    <Project Path="src/BuildingBlocks/Nexora.BuildingBlocks.Web/Nexora.BuildingBlocks.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/">
+    <Project Path="src/Contracts/Nexora.Contracts.IntegrationEvents/Nexora.Contracts.IntegrationEvents.csproj" />
+    <Project Path="src/Contracts/Nexora.Contracts.Protos/Nexora.Contracts.Protos.csproj" />
+  </Folder>
+  <Folder Name="/src/Gateway/">
+    <Project Path="src/Gateway/Nexora.Gateway/Nexora.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/AccountingConfig/">
+    <Project Path="src/Services/AccountingConfig/Nexora.AccountingConfig.Api/Nexora.AccountingConfig.Api.csproj" />
+    <Project Path="src/Services/AccountingConfig/Nexora.AccountingConfig.Application/Nexora.AccountingConfig.Application.csproj" />
+    <Project Path="src/Services/AccountingConfig/Nexora.AccountingConfig.Domain/Nexora.AccountingConfig.Domain.csproj" />
+    <Project Path="src/Services/AccountingConfig/Nexora.AccountingConfig.Infrastructure/Nexora.AccountingConfig.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/AccountingEngine/">
+    <Project Path="src/Services/AccountingEngine/Nexora.AccountingEngine.Api/Nexora.AccountingEngine.Api.csproj" />
+    <Project Path="src/Services/AccountingEngine/Nexora.AccountingEngine.Application/Nexora.AccountingEngine.Application.csproj" />
+    <Project Path="src/Services/AccountingEngine/Nexora.AccountingEngine.Domain/Nexora.AccountingEngine.Domain.csproj" />
+    <Project Path="src/Services/AccountingEngine/Nexora.AccountingEngine.Infrastructure/Nexora.AccountingEngine.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Audit/">
+    <Project Path="src/Services/Audit/Nexora.Audit.Api/Nexora.Audit.Api.csproj" />
+    <Project Path="src/Services/Audit/Nexora.Audit.Application/Nexora.Audit.Application.csproj" />
+    <Project Path="src/Services/Audit/Nexora.Audit.Domain/Nexora.Audit.Domain.csproj" />
+    <Project Path="src/Services/Audit/Nexora.Audit.Infrastructure/Nexora.Audit.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Configuration/">
+    <Project Path="src/Services/Configuration/Nexora.Configuration.Api/Nexora.Configuration.Api.csproj" />
+    <Project Path="src/Services/Configuration/Nexora.Configuration.Application/Nexora.Configuration.Application.csproj" />
+    <Project Path="src/Services/Configuration/Nexora.Configuration.Domain/Nexora.Configuration.Domain.csproj" />
+    <Project Path="src/Services/Configuration/Nexora.Configuration.Infrastructure/Nexora.Configuration.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Identity/">
+    <Project Path="src/Services/Identity/Nexora.Identity.Api/Nexora.Identity.Api.csproj" />
+    <Project Path="src/Services/Identity/Nexora.Identity.Application/Nexora.Identity.Application.csproj" />
+    <Project Path="src/Services/Identity/Nexora.Identity.Domain/Nexora.Identity.Domain.csproj" />
+    <Project Path="src/Services/Identity/Nexora.Identity.Infrastructure/Nexora.Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/UserAdmin/">
+    <Project Path="src/Services/UserAdmin/Nexora.UserAdmin.Api/Nexora.UserAdmin.Api.csproj" />
+    <Project Path="src/Services/UserAdmin/Nexora.UserAdmin.Application/Nexora.UserAdmin.Application.csproj" />
+    <Project Path="src/Services/UserAdmin/Nexora.UserAdmin.Domain/Nexora.UserAdmin.Domain.csproj" />
+    <Project Path="src/Services/UserAdmin/Nexora.UserAdmin.Infrastructure/Nexora.UserAdmin.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Reporting/">
+    <Project Path="src/Services/Reporting/Nexora.Reporting.Api/Nexora.Reporting.Api.csproj" />
+    <Project Path="src/Services/Reporting/Nexora.Reporting.Application/Nexora.Reporting.Application.csproj" />
+    <Project Path="src/Services/Reporting/Nexora.Reporting.Domain/Nexora.Reporting.Domain.csproj" />
+    <Project Path="src/Services/Reporting/Nexora.Reporting.Infrastructure/Nexora.Reporting.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Notification/">
+    <Project Path="src/Services/Notification/Nexora.Notification.Api/Nexora.Notification.Api.csproj" />
+    <Project Path="src/Services/Notification/Nexora.Notification.Application/Nexora.Notification.Application.csproj" />
+    <Project Path="src/Services/Notification/Nexora.Notification.Domain/Nexora.Notification.Domain.csproj" />
+    <Project Path="src/Services/Notification/Nexora.Notification.Infrastructure/Nexora.Notification.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Document/">
+    <Project Path="src/Services/Document/Nexora.Document.Api/Nexora.Document.Api.csproj" />
+    <Project Path="src/Services/Document/Nexora.Document.Application/Nexora.Document.Application.csproj" />
+    <Project Path="src/Services/Document/Nexora.Document.Domain/Nexora.Document.Domain.csproj" />
+    <Project Path="src/Services/Document/Nexora.Document.Infrastructure/Nexora.Document.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Sample/">
+    <Project Path="src/Services/Sample/Nexora.Sample.Api/Nexora.Sample.Api.csproj" />
+    <Project Path="src/Services/Sample/Nexora.Sample.Application/Nexora.Sample.Application.csproj" />
+    <Project Path="src/Services/Sample/Nexora.Sample.Domain/Nexora.Sample.Domain.csproj" />
+    <Project Path="src/Services/Sample/Nexora.Sample.Infrastructure/Nexora.Sample.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Workflow/">
+    <Project Path="src/Services/Workflow/Nexora.Workflow.Api/Nexora.Workflow.Api.csproj" />
+    <Project Path="src/Services/Workflow/Nexora.Workflow.Application/Nexora.Workflow.Application.csproj" />
+    <Project Path="src/Services/Workflow/Nexora.Workflow.Domain/Nexora.Workflow.Domain.csproj" />
+    <Project Path="src/Services/Workflow/Nexora.Workflow.Infrastructure/Nexora.Workflow.Infrastructure.csproj" />
+  </Folder>
+</Solution>

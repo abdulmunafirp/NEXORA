@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Workflow domain model: organisation projection, approval rules, approval instances and decisions.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Domain\Nexora.BuildingBlocks.Domain.csproj" />
+  </ItemGroup>
+</Project>

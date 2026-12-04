@@ -1,0 +1,22 @@
+<Project>
+  <!-- Shared build settings and package metadata for every NEXORA backend project. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Package metadata">
+    <Product>NEXORA ERP</Product>
+    <Company>NEXORA</Company>
+    <Authors>admin@nexroa.com</Authors>
+    <Copyright>© 2026 NEXORA. All rights reserved.</Copyright>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

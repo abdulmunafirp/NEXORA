@@ -1,0 +1,481 @@
+{
+    "standard":  "IND_AS",
+    "layouts":  [
+                    {
+                        "kind":  "BS",
+                        "name":  "Balance Sheet (Ind AS, Schedule III Division II)",
+                        "version":  1,
+                        "lines":  [
+                                      {
+                                          "code":  "ASSETS",
+                                          "parentCode":  null,
+                                          "sortOrder":  10,
+                                          "lineKind":  "Heading",
+                                          "label":  "ASSETS"
+                                      },
+                                      {
+                                          "code":  "NON_CURRENT_ASSETS",
+                                          "parentCode":  "ASSETS",
+                                          "sortOrder":  20,
+                                          "lineKind":  "Accounts",
+                                          "label":  "(1) Non-current assets",
+                                          "classificationCodes":  [
+                                                                      "NON_CURRENT_ASSET"
+                                                                  ],
+                                          "sign":  "AsIs"
+                                      },
+                                      {
+                                          "code":  "CURRENT_ASSETS",
+                                          "parentCode":  "ASSETS",
+                                          "sortOrder":  30,
+                                          "lineKind":  "Accounts",
+                                          "label":  "(2) Current assets",
+                                          "classificationCodes":  [
+                                                                      "CURRENT_ASSET"
+                                                                  ],
+                                          "sign":  "AsIs"
+                                      },
+                                      {
+                                          "code":  "TOTAL_ASSETS",
+                                          "parentCode":  "ASSETS",
+                                          "sortOrder":  40,
+                                          "lineKind":  "Total",
+                                          "label":  "Total assets",
+                                          "formula":  "+NON_CURRENT_ASSETS +CURRENT_ASSETS"
+                                      },
+                                      {
+                                          "code":  "EQUITY_AND_LIABILITIES",
+                                          "parentCode":  null,
+                                          "sortOrder":  50,
+                                          "lineKind":  "Heading",
+                                          "label":  "EQUITY AND LIABILITIES"
+                                      },
+                                      {
+                                          "code":  "EQUITY",
+                                          "parentCode":  "EQUITY_AND_LIABILITIES",
+                                          "sortOrder":  60,
+                                          "lineKind":  "Heading",
+                                          "label":  "(1) Equity"
+                                      },
+                                      {
+                                          "code":  "EQUITY_SHARE_CAPITAL_AND_OTHER_EQUITY",
+                                          "parentCode":  "EQUITY",
+                                          "sortOrder":  70,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Equity share capital and other equity",
+                                          "classificationCodes":  [
+                                                                      "EQUITY"
+                                                                  ],
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "CURRENT_PROFIT",
+                                          "parentCode":  "EQUITY",
+                                          "sortOrder":  80,
+                                          "lineKind":  "CurrentProfit",
+                                          "label":  "Surplus in the statement of profit and loss (not yet closed)"
+                                      },
+                                      {
+                                          "code":  "TOTAL_EQUITY",
+                                          "parentCode":  "EQUITY",
+                                          "sortOrder":  90,
+                                          "lineKind":  "Total",
+                                          "label":  "Total equity",
+                                          "formula":  "+EQUITY_SHARE_CAPITAL_AND_OTHER_EQUITY +CURRENT_PROFIT"
+                                      },
+                                      {
+                                          "code":  "LIABILITIES",
+                                          "parentCode":  "EQUITY_AND_LIABILITIES",
+                                          "sortOrder":  100,
+                                          "lineKind":  "Heading",
+                                          "label":  "Liabilities"
+                                      },
+                                      {
+                                          "code":  "NON_CURRENT_LIABILITIES",
+                                          "parentCode":  "LIABILITIES",
+                                          "sortOrder":  110,
+                                          "lineKind":  "Accounts",
+                                          "label":  "(2) Non-current liabilities",
+                                          "classificationCodes":  [
+                                                                      "NON_CURRENT_LIABILITY"
+                                                                  ],
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "CURRENT_LIABILITIES",
+                                          "parentCode":  "LIABILITIES",
+                                          "sortOrder":  120,
+                                          "lineKind":  "Accounts",
+                                          "label":  "(3) Current liabilities",
+                                          "classificationCodes":  [
+                                                                      "CURRENT_LIABILITY"
+                                                                  ],
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "TOTAL_LIABILITIES",
+                                          "parentCode":  "LIABILITIES",
+                                          "sortOrder":  130,
+                                          "lineKind":  "Total",
+                                          "label":  "Total liabilities",
+                                          "formula":  "+NON_CURRENT_LIABILITIES +CURRENT_LIABILITIES"
+                                      },
+                                      {
+                                          "code":  "TOTAL_EQUITY_AND_LIABILITIES",
+                                          "parentCode":  "EQUITY_AND_LIABILITIES",
+                                          "sortOrder":  140,
+                                          "lineKind":  "Total",
+                                          "label":  "Total equity and liabilities",
+                                          "formula":  "+TOTAL_EQUITY +TOTAL_LIABILITIES"
+                                      },
+                                      {
+                                          "code":  "CHECK",
+                                          "parentCode":  null,
+                                          "sortOrder":  150,
+                                          "lineKind":  "Check",
+                                          "label":  "Total assets less total equity and liabilities",
+                                          "formula":  "+TOTAL_ASSETS -TOTAL_EQUITY_AND_LIABILITIES +UNCLASSIFIED"
+                                      }
+                                  ]
+                    },
+                    {
+                        "kind":  "PL",
+                        "name":  "Statement of Profit and Loss (Ind AS, Schedule III Division II)",
+                        "version":  1,
+                        "lines":  [
+                                      {
+                                          "code":  "REVENUE_FROM_OPERATIONS",
+                                          "parentCode":  null,
+                                          "sortOrder":  10,
+                                          "lineKind":  "Accounts",
+                                          "label":  "I. Revenue from operations",
+                                          "classificationCodes":  [
+                                                                      "REVENUE"
+                                                                  ],
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "OTHER_INCOME",
+                                          "parentCode":  null,
+                                          "sortOrder":  20,
+                                          "lineKind":  "Accounts",
+                                          "label":  "II. Other income",
+                                          "classificationCodes":  [
+                                                                      "OTHER_INCOME"
+                                                                  ],
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "TOTAL_INCOME",
+                                          "parentCode":  null,
+                                          "sortOrder":  30,
+                                          "lineKind":  "Total",
+                                          "label":  "III. Total income (I + II)",
+                                          "formula":  "+REVENUE_FROM_OPERATIONS +OTHER_INCOME"
+                                      },
+                                      {
+                                          "code":  "EXPENSES",
+                                          "parentCode":  null,
+                                          "sortOrder":  40,
+                                          "lineKind":  "Heading",
+                                          "label":  "IV. Expenses"
+                                      },
+                                      {
+                                          "code":  "COST_OF_MATERIALS_AND_GOODS",
+                                          "parentCode":  "EXPENSES",
+                                          "sortOrder":  50,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Cost of materials consumed, purchases of stock-in-trade and changes in inventories",
+                                          "classificationCodes":  [
+                                                                      "COST_OF_SALES"
+                                                                  ],
+                                          "sign":  "AsIs"
+                                      },
+                                      {
+                                          "code":  "FINANCE_COSTS",
+                                          "parentCode":  "EXPENSES",
+                                          "sortOrder":  60,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Finance costs",
+                                          "classificationCodes":  [
+                                                                      "FINANCE_COST"
+                                                                  ],
+                                          "sign":  "AsIs"
+                                      },
+                                      {
+                                          "code":  "OTHER_OPERATING_EXPENSES",
+                                          "parentCode":  "EXPENSES",
+                                          "sortOrder":  70,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Employee benefits, depreciation and amortisation and other expenses",
+                                          "classificationCodes":  [
+                                                                      "OPERATING_EXPENSE"
+                                                                  ],
+                                          "sign":  "AsIs"
+                                      },
+                                      {
+                                          "code":  "TOTAL_EXPENSES",
+                                          "parentCode":  "EXPENSES",
+                                          "sortOrder":  80,
+                                          "lineKind":  "Total",
+                                          "label":  "Total expenses (IV)",
+                                          "formula":  "+COST_OF_MATERIALS_AND_GOODS +FINANCE_COSTS +OTHER_OPERATING_EXPENSES"
+                                      },
+                                      {
+                                          "code":  "PROFIT_BEFORE_TAX",
+                                          "parentCode":  null,
+                                          "sortOrder":  90,
+                                          "lineKind":  "Total",
+                                          "label":  "V. Profit before tax (III - IV)",
+                                          "formula":  "+TOTAL_INCOME -TOTAL_EXPENSES -UNCLASSIFIED"
+                                      },
+                                      {
+                                          "code":  "TAX_EXPENSE",
+                                          "parentCode":  null,
+                                          "sortOrder":  100,
+                                          "lineKind":  "Accounts",
+                                          "label":  "VI. Tax expense",
+                                          "classificationCodes":  [
+                                                                      "TAX_EXPENSE"
+                                                                  ],
+                                          "sign":  "AsIs"
+                                      },
+                                      {
+                                          "code":  "PROFIT_FOR_THE_PERIOD",
+                                          "parentCode":  null,
+                                          "sortOrder":  110,
+                                          "lineKind":  "Total",
+                                          "label":  "VII. Profit for the period (V - VI)",
+                                          "formula":  "+PROFIT_BEFORE_TAX -TAX_EXPENSE"
+                                      }
+                                  ]
+                    },
+                    {
+                        "kind":  "CF",
+                        "name":  "Statement of Cash Flows (Ind AS 7, indirect)",
+                        "version":  1,
+                        "lines":  [
+                                      {
+                                          "code":  "OPERATING",
+                                          "parentCode":  null,
+                                          "sortOrder":  10,
+                                          "lineKind":  "Heading",
+                                          "label":  "A. Cash flow from operating activities"
+                                      },
+                                      {
+                                          "code":  "NET_PROFIT",
+                                          "parentCode":  "OPERATING",
+                                          "sortOrder":  20,
+                                          "lineKind":  "NetProfit",
+                                          "label":  "Profit for the period"
+                                      },
+                                      {
+                                          "code":  "DEPRECIATION_AMORTISATION",
+                                          "parentCode":  "OPERATING",
+                                          "sortOrder":  30,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Depreciation and amortisation expense",
+                                          "classificationCodes":  [
+                                                                      "NON_CURRENT_ASSET"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Investing"
+                                                                 ],
+                                          "contra":  true,
+                                          "cashFlowSection":  "Operating",
+                                          "nonCash":  true,
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "CHANGE_CURRENT_ASSETS",
+                                          "parentCode":  "OPERATING",
+                                          "sortOrder":  40,
+                                          "lineKind":  "Accounts",
+                                          "label":  "(Increase) / decrease in trade receivables, inventories and other current assets",
+                                          "classificationCodes":  [
+                                                                      "CURRENT_ASSET"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Operating"
+                                                                 ],
+                                          "cashFlowSection":  "Operating",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "CHANGE_CURRENT_LIABILITIES",
+                                          "parentCode":  "OPERATING",
+                                          "sortOrder":  50,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Increase / (decrease) in trade payables and other current liabilities",
+                                          "classificationCodes":  [
+                                                                      "CURRENT_LIABILITY"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Operating"
+                                                                 ],
+                                          "cashFlowSection":  "Operating",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "OTHER_OPERATING",
+                                          "parentCode":  "OPERATING",
+                                          "sortOrder":  60,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Other operating items",
+                                          "classificationCodes":  [
+                                                                      "NON_CURRENT_ASSET",
+                                                                      "NON_CURRENT_LIABILITY",
+                                                                      "EQUITY"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Operating"
+                                                                 ],
+                                          "cashFlowSection":  "Operating",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "NET_OPERATING",
+                                          "parentCode":  "OPERATING",
+                                          "sortOrder":  70,
+                                          "lineKind":  "Total",
+                                          "label":  "Net cash generated from / (used in) operating activities (A)",
+                                          "formula":  "+NET_PROFIT +DEPRECIATION_AMORTISATION +CHANGE_CURRENT_ASSETS +CHANGE_CURRENT_LIABILITIES +OTHER_OPERATING"
+                                      },
+                                      {
+                                          "code":  "INVESTING",
+                                          "parentCode":  null,
+                                          "sortOrder":  80,
+                                          "lineKind":  "Heading",
+                                          "label":  "B. Cash flow from investing activities"
+                                      },
+                                      {
+                                          "code":  "NON_CURRENT_ASSETS_NET",
+                                          "parentCode":  "INVESTING",
+                                          "sortOrder":  90,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Purchase / sale of property, plant and equipment and intangible assets",
+                                          "classificationCodes":  [
+                                                                      "NON_CURRENT_ASSET"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Investing"
+                                                                 ],
+                                          "contra":  false,
+                                          "cashFlowSection":  "Investing",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "OTHER_INVESTING",
+                                          "parentCode":  "INVESTING",
+                                          "sortOrder":  100,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Investments, other bank balances and other investing items",
+                                          "classificationCodes":  [
+                                                                      "CURRENT_ASSET",
+                                                                      "CURRENT_LIABILITY",
+                                                                      "NON_CURRENT_LIABILITY",
+                                                                      "EQUITY"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Investing"
+                                                                 ],
+                                          "cashFlowSection":  "Investing",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "NET_INVESTING",
+                                          "parentCode":  "INVESTING",
+                                          "sortOrder":  110,
+                                          "lineKind":  "Total",
+                                          "label":  "Net cash from / (used in) investing activities (B)",
+                                          "formula":  "+NON_CURRENT_ASSETS_NET +OTHER_INVESTING"
+                                      },
+                                      {
+                                          "code":  "FINANCING",
+                                          "parentCode":  null,
+                                          "sortOrder":  120,
+                                          "lineKind":  "Heading",
+                                          "label":  "C. Cash flow from financing activities"
+                                      },
+                                      {
+                                          "code":  "BORROWINGS",
+                                          "parentCode":  "FINANCING",
+                                          "sortOrder":  130,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Proceeds from / (repayment of) borrowings and lease liabilities",
+                                          "classificationCodes":  [
+                                                                      "NON_CURRENT_LIABILITY",
+                                                                      "CURRENT_LIABILITY"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Financing"
+                                                                 ],
+                                          "cashFlowSection":  "Financing",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "EQUITY_FINANCING",
+                                          "parentCode":  "FINANCING",
+                                          "sortOrder":  140,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Share capital, reserves and dividends",
+                                          "classificationCodes":  [
+                                                                      "EQUITY"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Financing"
+                                                                 ],
+                                          "cashFlowSection":  "Financing",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "OTHER_FINANCING",
+                                          "parentCode":  "FINANCING",
+                                          "sortOrder":  150,
+                                          "lineKind":  "Accounts",
+                                          "label":  "Other financing items",
+                                          "classificationCodes":  [
+                                                                      "CURRENT_ASSET",
+                                                                      "NON_CURRENT_ASSET"
+                                                                  ],
+                                          "cashFlowCategories":  [
+                                                                     "Financing"
+                                                                 ],
+                                          "cashFlowSection":  "Financing",
+                                          "sign":  "Reverse"
+                                      },
+                                      {
+                                          "code":  "NET_FINANCING",
+                                          "parentCode":  "FINANCING",
+                                          "sortOrder":  160,
+                                          "lineKind":  "Total",
+                                          "label":  "Net cash from / (used in) financing activities (C)",
+                                          "formula":  "+BORROWINGS +EQUITY_FINANCING +OTHER_FINANCING"
+                                      },
+                                      {
+                                          "code":  "NET_CHANGE",
+                                          "parentCode":  null,
+                                          "sortOrder":  170,
+                                          "lineKind":  "Total",
+                                          "label":  "Net increase / (decrease) in cash and cash equivalents (A + B + C)",
+                                          "formula":  "+NET_OPERATING +NET_INVESTING +NET_FINANCING +UNCLASSIFIED"
+                                      },
+                                      {
+                                          "code":  "CASH_MOVEMENT",
+                                          "parentCode":  null,
+                                          "sortOrder":  180,
+                                          "lineKind":  "CashMovement",
+                                          "label":  "Movement of cash and cash equivalents"
+                                      },
+                                      {
+                                          "code":  "CHECK",
+                                          "parentCode":  null,
+                                          "sortOrder":  190,
+                                          "lineKind":  "Check",
+                                          "label":  "Check",
+                                          "formula":  "+NET_CHANGE -CASH_MOVEMENT"
+                                      }
+                                  ]
+                    }
+                ]
+}

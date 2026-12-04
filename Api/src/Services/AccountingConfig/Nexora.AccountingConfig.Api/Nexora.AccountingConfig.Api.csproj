@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Accounting Configuration service host: Chart of Accounts and financial calendar REST API, gRPC services and message listeners.</Description>
+    <UserSecretsId>nexora-acctcfg-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Chart of Accounts templates (data, ChartOfAccounts.md §1.5): loaded at start-up from Chart:TemplateFiles. -->
+    <None Update="Templates\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Accounting event catalogue (data, AccountingEventMapping.md 1.1): loaded at start-up from Events:DefinitionFiles. -->
+    <None Update="Events\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.AccountingConfig.Infrastructure\Nexora.AccountingConfig.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.Protos\Nexora.Contracts.Protos.csproj" />
+  </ItemGroup>
+</Project>

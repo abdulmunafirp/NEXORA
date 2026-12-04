@@ -1,0 +1,63 @@
+{
+  "description": "NEXORA accounting event catalogue (AccountingEventMapping.md 1.1). Data only: companies map these events to their ledger accounts.",
+  "events": [
+    {
+      "code": "CUSTOMER_ADVANCE_RECEIVED",
+      "version": 1,
+      "name": "Customer advance received",
+      "sourceModule": "Sales",
+      "description": "Money received from a customer before invoicing. Typical mapping: Dr BankAccount, Cr PartyControl (the customer's receivable account); the credit becomes an Advance open item.",
+      "components": [
+        { "code": "Amount", "name": "Amount received", "required": true, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "SUPPLIER_ADVANCE_PAID",
+      "version": 1,
+      "name": "Supplier advance paid",
+      "sourceModule": "Purchasing",
+      "description": "Money paid to a supplier before the invoice. Typical mapping: Dr PartyControl (the supplier's payable account), Cr BankAccount; the debit becomes an Advance open item.",
+      "components": [
+        { "code": "Amount", "name": "Amount paid", "required": true, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "SALES_INVOICE_POSTED",
+      "version": 1,
+      "name": "Sales invoice posted",
+      "sourceModule": "Sales",
+      "description": "A customer invoice. Gross = Net + Tax; Net is after discount. Typical mapping: Dr PartyControl Gross; Cr Revenue Net; Cr Tax output Tax; Dr Discount allowed and Cr Revenue Discount.",
+      "components": [
+        { "code": "GrossAmount", "name": "Gross amount", "required": true, "sides": [ "Dr" ] },
+        { "code": "NetAmount", "name": "Net amount", "required": true, "sides": [ "Cr" ] },
+        { "code": "TaxAmount", "name": "Tax amount", "required": false, "sides": [ "Cr" ] },
+        { "code": "DiscountAmount", "name": "Discount", "required": false, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory" ],
+      "accountRoles": [ "PartyControl" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "PURCHASE_INVOICE_POSTED",
+      "version": 1,
+      "name": "Purchase invoice posted",
+      "sourceModule": "Purchasing",
+      "description": "A supplier invoice, the mirror of the sales invoice: Cr PartyControl Gross; Dr Expense or Inventory Net; Dr Tax input Tax; Cr Discount received and Dr Expense Discount.",
+      "components": [
+        { "code": "GrossAmount", "name": "Gross amount", "required": true, "sides": [ "Cr" ] },
+        { "code": "NetAmount", "name": "Net amount", "required": true, "sides": [ "Dr" ] },
+        { "code": "TaxAmount", "name": "Tax amount", "required": false, "sides": [ "Dr" ] },
+        { "code": "DiscountAmount", "name": "Discount", "required": false, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory" ],
+      "accountRoles": [ "PartyControl" ],
+      "postingPolicy": "AutoPost"
+    }
+  ]
+}

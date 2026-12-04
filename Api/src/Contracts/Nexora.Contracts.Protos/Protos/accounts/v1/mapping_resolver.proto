@@ -1,0 +1,66 @@
+// Accounting Configuration contract: resolution of accounting events to ledger lines for the Accounting Engine
+// (AccountingEventMapping.md §1.3). Called by the Engine's posting pipeline with its service identity (P2B-Q17), or by a
+// user of the organisation. Versioning: breaking changes go into a new package; never renumber or reuse field numbers.
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service MappingResolver {
+  // The lines of the event for the organisation's active mapping rules (most specific match per component side).
+  rpc Resolve (ResolveRequest) returns (ResolveReply);
+}
+
+message EventAmount {
+  // Component code, e.g. Amount, GrossAmount.
+  string code = 1;
+  // Decimal as invariant text (e.g. "1250.5000").
+  string amount = 2;
+}
+
+message ResolveRequest {
+  string organization_id = 1;
+  string event_code = 2;
+  // 0 = the active version.
+  int32 event_version = 3;
+  repeated EventAmount components = 4;
+  // Dimensions; empty = not given.
+  string branch_id = 5;
+  string party_category = 6;
+  string payment_method = 7;
+}
+
+message ResolvedLine {
+  string component = 1;
+  // Dr or Cr.
+  string side = 2;
+  string amount = 3;
+  // Fixed or Role.
+  string account_source = 4;
+  // Fixed account (empty for a role).
+  string ledger_account_id = 5;
+  // PartyControl or BankAccount (empty for a fixed account).
+  string account_role = 6;
+  string rule_id = 7;
+  // Facts of the fixed account.
+  string account_code = 8;
+  bool account_active = 9;
+  bool account_posting_allowed = 10;
+  string control_kind = 11;
+}
+
+message UnresolvedSide {
+  string component = 1;
+  string side = 2;
+}
+
+message ResolveReply {
+  bool event_known = 1;
+  int32 event_version = 2;
+  repeated ResolvedLine lines = 3;
+  repeated UnresolvedSide unresolved = 4;
+  // Reason code (mapping.missing, mapping.unbalanced, mapping.event_unknown) or empty when the lines can be posted.
+  string problem = 5;
+  string message = 6;
+}

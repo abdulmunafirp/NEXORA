@@ -1,0 +1,193 @@
+/* Tailwind CSS v4. Preflight lives in the "base" layer, so Ant Design's unlayered styles always take precedence. */
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-brand-primary: #1f4e79;
+  --color-brand-dark: #163a5c;
+  --color-canvas: #f4f6f9;
+  --color-line: #e3e8ef;
+  --color-ink: #1b2533;
+  --color-ink-muted: #5b6778;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Application shell: the full visible height. dvh follows mobile browser bars; older browsers keep the vh fallback. */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/*
+ * Gradient fills for solid buttons only (antd `type="primary"`, including `danger`): a background-image layered over
+ * antd's own background colour, so sizes, borders, text, focus and loading states are untouched. Hover lightens and
+ * press deepens the gradient like antd's solid colours do. Disabled and ghost buttons are excluded (antd resets their
+ * background), and outlined, dashed, text and link buttons have no solid fill, so they never match.
+ * Every stop keeps white text at about 4.5:1 contrast or better.
+ */
+:root {
+  --btn-primary-gradient: linear-gradient(135deg, #2b679c 0%, #1f4e79 55%, #163a5c 100%);
+  --btn-primary-gradient-hover: linear-gradient(135deg, #3674a9 0%, #24598a 55%, #1a4570 100%);
+  --btn-primary-gradient-active: linear-gradient(135deg, #1f4e79 0%, #163a5c 55%, #0e2740 100%);
+  --btn-danger-gradient: linear-gradient(135deg, #c53a28 0%, #b42318 55%, #912018 100%);
+  --btn-danger-gradient-hover: linear-gradient(135deg, #c94a36 0%, #bf2c1f 55%, #9e231a 100%);
+  --btn-danger-gradient-active: linear-gradient(135deg, #b42318 0%, #912018 55%, #7a1a14 100%);
+}
+
+.ant-btn-variant-solid.ant-btn-color-primary:not(:disabled):not(.ant-btn-disabled):not(.ant-btn-background-ghost) {
+  background-image: var(--btn-primary-gradient);
+}
+
+.ant-btn-variant-solid.ant-btn-color-primary:not(:disabled):not(.ant-btn-disabled):not(.ant-btn-background-ghost):hover {
+  background-image: var(--btn-primary-gradient-hover);
+}
+
+.ant-btn-variant-solid.ant-btn-color-primary:not(:disabled):not(.ant-btn-disabled):not(.ant-btn-background-ghost):active {
+  background-image: var(--btn-primary-gradient-active);
+}
+
+.ant-btn-variant-solid.ant-btn-color-dangerous:not(:disabled):not(.ant-btn-disabled):not(.ant-btn-background-ghost) {
+  background-image: var(--btn-danger-gradient);
+}
+
+.ant-btn-variant-solid.ant-btn-color-dangerous:not(:disabled):not(.ant-btn-disabled):not(.ant-btn-background-ghost):hover {
+  background-image: var(--btn-danger-gradient-hover);
+}
+
+.ant-btn-variant-solid.ant-btn-color-dangerous:not(:disabled):not(.ant-btn-disabled):not(.ant-btn-background-ghost):active {
+  background-image: var(--btn-danger-gradient-active);
+}
+
+/*
+ * Collapsible content (shared/components/Collapsible.tsx): the grid row eases between 0fr and 1fr, so the content
+ * animates to its natural height without measuring it; it fades slightly as it closes. No motion when the user prefers
+ * reduced motion.
+ */
+.collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms ease;
+}
+
+.collapsible[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.collapsible-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Chevron of a collapsible's toggle: points down when closed and turns up as the content opens. */
+.collapsible-chevron {
+  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.collapsible-chevron[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapsible,
+  .collapsible-chevron {
+    transition: none;
+  }
+}
+
+/* Phones (below antd's md breakpoint): the range picker's two calendars stack instead of overflowing the screen. */
+@media (max-width: 767.98px) {
+  .ant-picker-dropdown .ant-picker-panels {
+    flex-direction: column;
+  }
+}
+
+/*
+ * Scrollbars: ultra-thin and invisible until the scrollable area is hovered; the main content area's scrollbar is
+ * always visible. The track is always transparent and keeps its width, so revealing the thumb never shifts the layout.
+ * Unlayered on purpose so it applies to Ant Design parts too.
+ *
+ * The thumb colour comes from --scrollbar-current, set on the scroll container itself. Chromium does not repaint a
+ * scrollbar for a `:hover::-webkit-scrollbar-thumb` rule, but it does when the container's own style changes.
+ * Every element resets the variable so a nested scroller only reveals its bar when it is hovered itself.
+ */
+:root {
+  --scrollbar-size: 6px;
+  --scrollbar-thumb: rgb(27 37 51 / 0.28);
+  --scrollbar-thumb-active: rgb(27 37 51 / 0.45);
+}
+
+/* Light thumb on the dark side navigation. */
+.ant-layout-sider-dark {
+  --scrollbar-thumb: rgb(255 255 255 / 0.28);
+  --scrollbar-thumb-active: rgb(255 255 255 / 0.45);
+}
+
+* {
+  --scrollbar-current: transparent;
+}
+
+*:hover,
+#app-content-scroll {
+  --scrollbar-current: var(--scrollbar-thumb);
+}
+
+/* Chrome, Edge, Safari: custom scrollbar parts. A non-auto scrollbar-color (Ant Design sets one on tables) would make
+   Chromium ignore these parts, hence the reset. */
+@supports selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: auto !important;
+  }
+
+  ::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-current);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+  }
+}
+
+/* Firefox: only the standard properties exist; "thin" is the slimmest it offers. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-current) transparent !important;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Sign-in pages (AuthPageLayout): solid navy buttons instead of the blue gradient, as in docs/sample-login.jpeg. */
+.auth-page {
+  --btn-primary-gradient: linear-gradient(135deg, #163a5c 0%, #0e2740 100%);
+  --btn-primary-gradient-hover: linear-gradient(135deg, #1f4e79 0%, #163a5c 100%);
+  --btn-primary-gradient-active: linear-gradient(135deg, #0e2740 0%, #0a1d30 100%);
+}

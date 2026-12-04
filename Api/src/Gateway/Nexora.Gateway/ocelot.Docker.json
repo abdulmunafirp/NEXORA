@@ -1,0 +1,192 @@
+{
+  "Routes": [
+    {
+      "Key": "auth",
+      "UpstreamPathTemplate": "/api/auth/{everything}",
+      "UpstreamHttpMethod": [ "Post" ],
+      "DownstreamPathTemplate": "/api/auth/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "identity-api", "Port": 8080 } ],
+      "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" }
+    },
+    {
+      "Key": "identity",
+      "UpstreamPathTemplate": "/api/v1/identity/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/identity/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "identity-api", "Port": 8080 } ],
+      "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" },
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "sample-items",
+      "UpstreamPathTemplate": "/api/v1/sample-items",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/sample-items",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "sample-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "sample-items-by-id",
+      "UpstreamPathTemplate": "/api/v1/sample-items/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Delete" ],
+      "DownstreamPathTemplate": "/api/v1/sample-items/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "sample-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "audit",
+      "UpstreamPathTemplate": "/api/v1/audit/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/audit/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "audit-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "organizations",
+      "UpstreamPathTemplate": "/api/v1/organizations",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organizations",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "organizations-by-path",
+      "UpstreamPathTemplate": "/api/v1/organizations/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organizations/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "organization-unit-types",
+      "UpstreamPathTemplate": "/api/v1/organization-unit-types",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organization-unit-types",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "organization-unit-types-by-path",
+      "UpstreamPathTemplate": "/api/v1/organization-unit-types/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/organization-unit-types/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "users",
+      "UpstreamPathTemplate": "/api/v1/users",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/users",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "users-by-path",
+      "UpstreamPathTemplate": "/api/v1/users/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/users/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "me-login-history",
+      "UpstreamPathTemplate": "/api/v1/me/login-history",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/me/login-history",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "identity-api", "Port": 8080 } ],
+      "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" },
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    { "Key": "me-avatar", "UpstreamPathTemplate": "/api/v1/me/avatar", "UpstreamHttpMethod": [ "Get", "Put", "Delete" ], "DownstreamPathTemplate": "/api/v1/me/avatar", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ], "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "Key": "me-login-history-export", "UpstreamPathTemplate": "/api/v1/me/login-history/export", "UpstreamHttpMethod": [ "Get" ], "DownstreamPathTemplate": "/api/v1/me/login-history/export", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "identity-api", "Port": 8080 } ], "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" }, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    {
+      "Key": "me",
+      "UpstreamPathTemplate": "/api/v1/me",
+      "UpstreamHttpMethod": [ "Get", "Put" ],
+      "DownstreamPathTemplate": "/api/v1/me",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "roles",
+      "UpstreamPathTemplate": "/api/v1/roles",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/roles",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "roles-by-path",
+      "UpstreamPathTemplate": "/api/v1/roles/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/roles/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "permissions",
+      "UpstreamPathTemplate": "/api/v1/permissions",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/permissions",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "menu-items",
+      "UpstreamPathTemplate": "/api/v1/menu-items",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/menu-items",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "menu-items-by-path",
+      "UpstreamPathTemplate": "/api/v1/menu-items/{everything}",
+      "UpstreamHttpMethod": [ "Put", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/menu-items/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "me-permissions",
+      "UpstreamPathTemplate": "/api/v1/me/permissions",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/me/permissions",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "Key": "currencies",
+      "UpstreamPathTemplate": "/api/v1/currencies",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/api/v1/currencies",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "useradmin-api", "Port": 8080 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    }
+  ],
+  "GlobalConfiguration": {
+    "BaseUrl": "http://localhost:7000",
+    "RequestIdKey": "X-Correlation-ID"
+  }
+}

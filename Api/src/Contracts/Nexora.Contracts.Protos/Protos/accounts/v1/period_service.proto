@@ -1,0 +1,55 @@
+// Accounting Configuration contract: financial periods for the Accounting Engine (FinancialPeriods.md §1.4, D3/D4).
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+// The caller forwards the user's bearer token; data is answered only for the token's organisation.
+// The Engine re-checks the period immediately before every posting commit (never from a cache).
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service PeriodService {
+  // The period containing a date (found = false when no financial year covers it).
+  rpc GetPeriodForDate (GetPeriodForDateRequest) returns (PeriodReply);
+
+  // A known period (NOT_FOUND when it does not exist in the caller's organisation).
+  rpc GetPeriod (GetPeriodRequest) returns (PeriodReply);
+
+  // The periods overlapping a date range, ordered by start date.
+  rpc ListPeriods (ListPeriodsRequest) returns (ListPeriodsReply);
+}
+
+message GetPeriodForDateRequest {
+  string organization_id = 1;
+  // ISO date yyyy-MM-dd.
+  string date = 2;
+}
+
+message GetPeriodRequest {
+  string organization_id = 1;
+  string period_id = 2;
+}
+
+message ListPeriodsRequest {
+  string organization_id = 1;
+  // ISO dates yyyy-MM-dd (inclusive).
+  string from = 2;
+  string to = 3;
+}
+
+message PeriodReply {
+  bool found = 1;
+  string period_id = 2;
+  string year_id = 3;
+  string year_code = 4;
+  int32 number = 5;
+  string name = 6;
+  string start_date = 7;
+  string end_date = 8;
+  // Future, Open, SoftClosed or Closed.
+  string status = 9;
+}
+
+message ListPeriodsReply {
+  repeated PeriodReply periods = 1;
+}

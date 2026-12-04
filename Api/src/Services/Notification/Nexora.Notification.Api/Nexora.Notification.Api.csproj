@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Notification service host: in-app inbox, preferences, templates and email delivery log REST API, message listeners and email worker (Phase 3).</Description>
+    <UserSecretsId>nexora-notification-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Notification type catalogue and standard templates (Notifications.md 1.1-1.2): loaded at start-up from Notification:CatalogDirectory. -->
+    <None Update="Catalog\**\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Notification.Infrastructure\Nexora.Notification.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.Protos\Nexora.Contracts.Protos.csproj" />
+  </ItemGroup>
+</Project>

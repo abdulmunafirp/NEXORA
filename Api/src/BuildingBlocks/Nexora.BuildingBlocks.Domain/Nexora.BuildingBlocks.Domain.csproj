@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Domain primitives shared by NEXORA services: entities, aggregates, value objects, auditing contracts.</Description>
+  </PropertyGroup>
+</Project>

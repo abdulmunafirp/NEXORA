@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>User Administration persistence: EF Core DbContext, migrations, repositories, reference data and startup initialisation.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Copy of App/src/app/routes.json (S4-Q2); kept identical by tests/frontend/Check-FrontendRules.ps1. -->
+    <EmbeddedResource Include="Navigation\routes.json" LogicalName="Nexora.UserAdmin.Navigation.routes.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.UserAdmin.Application\Nexora.UserAdmin.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Messaging\Nexora.BuildingBlocks.Messaging.csproj" />
+  </ItemGroup>
+</Project>

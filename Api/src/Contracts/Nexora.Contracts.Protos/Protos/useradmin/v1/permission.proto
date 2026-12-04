@@ -1,0 +1,56 @@
+// User Administration authorization contract (RolePermissionManagement.md §1.5, DataAccessScopes.md §1.2).
+// Versioning: breaking changes go into a new package (nexora.useradmin.v2); never renumber or reuse field numbers.
+// The caller forwards the user's bearer token; the service answers only for the token's own user (sub).
+syntax = "proto3";
+
+package nexora.useradmin.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.UserAdmin.V1";
+
+service PermissionService {
+  // Effective permission keys of the user in the organisation: the union of the active permissions of the user's
+  // active roles there; every active permission for System Administrator; empty for an inactive user or an
+  // organisation that is not one of the user's active assignments (fail closed).
+  rpc GetEffectivePermissions (GetEffectivePermissionsRequest) returns (GetEffectivePermissionsReply);
+
+  // Effective data scope of the user in the organisation (DataAccessScopes.md §1.2). No scope rows: all units of the
+  // organisation. Fail closed (granted = false, no units) for an inactive user or an organisation that is not one of
+  // the user's active assignments.
+  rpc GetDataScope (GetDataScopeRequest) returns (GetDataScopeReply);
+}
+
+message GetEffectivePermissionsRequest {
+  // NEXORA user id (GUID string); must equal the caller's token subject.
+  string user_id = 1;
+  // Organisation id (GUID string), normally the token's org claim.
+  string organization_id = 2;
+}
+
+message GetEffectivePermissionsReply {
+  // Permission keys, sorted.
+  repeated string permission_keys = 1;
+}
+
+message GetDataScopeRequest {
+  // NEXORA user id (GUID string); must equal the caller's token subject.
+  string user_id = 1;
+  // Organisation id (GUID string), normally the token's org claim.
+  string organization_id = 2;
+}
+
+message GetDataScopeReply {
+  // False when the user may see nothing in the organisation (inactive user or organisation, not assigned).
+  bool granted = 1;
+  // True when no unit restriction applies to reads (no Unit scope rows).
+  bool all_units = 2;
+  // Active units the user may use (GUID strings): with all_units every active unit of the organisation's subtree (used to
+  // check that a written unit belongs to the organisation), otherwise the allowed units; may be empty (every listed unit
+  // inactive).
+  repeated string unit_ids = 3;
+  // Only records the user created.
+  bool own_only = 4;
+  // Only records assigned to the user (combined with own_only by OR when both are set).
+  bool assigned_only = 5;
+  // The user holds an active System Administrator (grants-all) role in the organisation (AuditTrail.md §1.3, S5-Q1).
+  bool system_administrator = 6;
+}

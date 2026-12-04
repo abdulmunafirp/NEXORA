@@ -1,0 +1,34 @@
+// Accounting Engine contract: may the caller view, attach to or remove attachments of a journal (Phase 3 C9,
+// DocumentManagement.md §1.2). Called by the Document service with the user's bearer token forwarded; the journal is
+// loaded in the caller's data scope and the journal / voucher permissions decide.
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service DocumentOwner {
+  // Answers allowed = false with a reason when the owner is unknown / outside the scope (not_found) or the action is
+  // not permitted (forbidden, status). Never an error for a business refusal.
+  rpc CheckAccess (CheckAccessRequest) returns (CheckAccessReply);
+}
+
+message CheckAccessRequest {
+  // "accounts.journal" (vouchers are journals).
+  string owner_type = 1;
+  string owner_id = 2;
+  // "View", "Attach" or "Remove".
+  string action = 3;
+}
+
+message CheckAccessReply {
+  bool allowed = 1;
+  // not_found, forbidden, status (when not allowed).
+  string reason = 2;
+  string organization_id = 3;
+  string unit_id = 4;
+  string status = 5;
+  // Human-readable explanation of a refusal.
+  string message = 6;
+}

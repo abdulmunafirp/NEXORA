@@ -1,0 +1,64 @@
+// User Administration organisation contract (OrganizationManagement.md §1.2 step 5).
+// Versioning: breaking changes go into a new package (nexora.useradmin.v2); never renumber or reuse field numbers.
+// Every call requires an authenticated caller (bearer token forwarded by the calling service).
+syntax = "proto3";
+
+package nexora.useradmin.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.UserAdmin.V1";
+
+service OrganizationService {
+  // Returns one organisation unit; NOT_FOUND when it does not exist.
+  rpc GetOrganization (GetOrganizationRequest) returns (OrganizationReply);
+
+  // Returns the unit and all units below it (used by data scopes).
+  rpc GetDescendants (GetDescendantsRequest) returns (GetDescendantsReply);
+
+  // Whether the user is assigned to the (active, financial-entity) organisation.
+  rpc IsUserAssigned (IsUserAssignedRequest) returns (IsUserAssignedReply);
+}
+
+message GetOrganizationRequest {
+  // Unit identifier (GUID string).
+  string organization_id = 1;
+}
+
+message OrganizationReply {
+  string id = 1;
+  // Parent unit identifier; empty for the root.
+  string parent_id = 2;
+  string type_code = 3;
+  string code = 4;
+  string name = 5;
+  // ISO 4217 base currency; empty for units that are not financial entities.
+  string base_currency_code = 6;
+  bool is_financial_entity = 7;
+  // Field 8 was the string status ("Active"/"Inactive"); replaced by the boolean active flag (2026-11-21).
+  reserved 8;
+  reserved "status";
+  // Whether the unit is active.
+  bool active = 11;
+  // Materialised path "/rootId/.../id/".
+  string path = 9;
+  int32 depth = 10;
+}
+
+message GetDescendantsRequest {
+  string organization_id = 1;
+  // When true, inactive units are included.
+  bool include_inactive = 2;
+}
+
+message GetDescendantsReply {
+  // The requested unit first, then its descendants ordered by path.
+  repeated OrganizationReply units = 1;
+}
+
+message IsUserAssignedRequest {
+  string user_id = 1;
+  string organization_id = 2;
+}
+
+message IsUserAssignedReply {
+  bool assigned = 1;
+}

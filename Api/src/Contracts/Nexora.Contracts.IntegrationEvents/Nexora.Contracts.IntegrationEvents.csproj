@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Versioned integration event contracts exchanged between NEXORA services over RabbitMQ. No dependencies by design.</Description>
+  </PropertyGroup>
+</Project>

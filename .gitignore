@@ -1,0 +1,21 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+# Wolverine pre-generated handler code: produced in the Docker build (codegen write), never committed
+**/Internal/Generated/
+# Node / frontend
+node_modules/
+dist/
+coverage/
+*.local
+# Environment and secrets (App/.env holds non-secret defaults and is committed; local overrides go in *.local)
+deploy/.env
+.env.*.local
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
