@@ -50,6 +50,9 @@ public interface INotificationStore
 
     void Add(UserContact contact);
 
+    /// <summary>Deletes the contact (only for <c>UserRemovedV1</c>: the temporary first-time setup account).</summary>
+    void Remove(UserContact contact);
+
     Task<ContactSyncState?> GetContactSyncStateAsync(CancellationToken cancellationToken);
 
     void Add(ContactSyncState state);

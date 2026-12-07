@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Nexora.BuildingBlocks.Application.Exceptions;
 using Nexora.UserAdmin.Application.Authorization;
 using Nexora.UserAdmin.Application.Organizations;
+using Nexora.UserAdmin.Application.Setup;
 using Nexora.UserAdmin.Application.Users;
 using Wolverine;
 
@@ -61,6 +62,7 @@ public sealed partial class UserAdminStartupInitializer(
     IHostApplicationLifetime lifetime,
     IHostEnvironment environment,
     IOptions<BootstrapOptions> bootstrap,
+    IOptions<SetupAccountOptions> setupAccount,
     IOptions<SampleSeedOptions> sampleSeed,
     IOptions<ProvisioningOptions> provisioning,
     ILogger<UserAdminStartupInitializer> logger) : BackgroundService
@@ -90,6 +92,11 @@ public sealed partial class UserAdminStartupInitializer(
             {
                 await SeedSampleHierarchyAsync(stoppingToken);
             }
+
+            // First-time setup (TemporarySetupAccount.md): both steps do nothing on an installation that already has
+            // organisations or users, which includes every Development installation (sample hierarchy above).
+            await RetireTemporarySetupAccountAsync(stoppingToken);
+            await CreateTemporarySetupAccountAsync(stoppingToken);
 
             await SeedBootstrapAdministratorAsync(stoppingToken);
             await RegisterOwnCatalogueAsync(stoppingToken);
@@ -200,6 +207,38 @@ public sealed partial class UserAdminStartupInitializer(
         }
     }
 
+    /// <summary>
+    /// Creates the temporary setup account on an empty installation, only when no configured bootstrap administrator
+    /// is used (decision D2: <c>Bootstrap:AdminUsername</c> empty).
+    /// </summary>
+    private async Task CreateTemporarySetupAccountAsync(CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(bootstrap.Value.AdminUsername))
+        {
+            return;
+        }
+
+        var options = setupAccount.Value;
+        await using var scope = scopeFactory.CreateAsyncScope();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync<Guid?>(
+                new CreateTemporarySetupAccount(options.SetupAccountUsername, options.SetupAccountEmail, options.SetupAccountFirstName, options.SetupAccountLastName),
+                cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            // Another replica created it at the same time.
+        }
+    }
+
+    /// <summary>Removes the temporary setup account once a permanent System Administrator is ready (§3.1 E).</summary>
+    private async Task RetireTemporarySetupAccountAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync<bool>(new RetireTemporarySetupAccount(), cancellationToken);
+    }
+
     private async Task SeedBootstrapAdministratorAsync(CancellationToken cancellationToken)
     {
         var settings = bootstrap.Value;
@@ -208,6 +247,11 @@ public sealed partial class UserAdminStartupInitializer(
             if (environment.IsDevelopment())
             {
                 LogBootstrapNotConfiguredDevelopment(logger);
+            }
+            else if (string.IsNullOrWhiteSpace(settings.AdminUsername))
+            {
+                // Decision D2: no configured bootstrap administrator; the temporary setup account handles first use.
+                LogBootstrapViaSetupAccount(logger);
             }
             else
             {
@@ -268,6 +312,9 @@ public sealed partial class UserAdminStartupInitializer(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Bootstrap:AdminUsername, Bootstrap:AdminEmail and Bootstrap:AdminOrganizationCode are required; the initial administrator is not created.")]
     private static partial void LogBootstrapNotConfigured(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap:AdminUsername is not set; the initial administrator is not seeded from configuration (first-time setup uses the temporary setup account).")]
+    private static partial void LogBootstrapViaSetupAccount(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Bootstrap settings are not configured; the initial administrator is not created.")]
     private static partial void LogBootstrapNotConfiguredDevelopment(ILogger logger);

@@ -129,7 +129,7 @@ public static class RepublishPendingIdentitiesHandler
             var organizationIds = user.Organizations.Select(o => o.OrganizationId).ToList();
             await publisher.PublishAsync(new UserCreatedV1(
                 user.Id, user.Username, user.Email, user.FirstName, user.LastName, user.DisplayName,
-                user.DefaultOrganizationId, organizationIds, IsBootstrap: user.SystemDefined)
+                user.DefaultOrganizationId, organizationIds, IsBootstrap: user.SystemDefined, IsTemporarySetup: user.TemporarySetup)
             {
                 OrganizationId = user.DefaultOrganizationId,
             });

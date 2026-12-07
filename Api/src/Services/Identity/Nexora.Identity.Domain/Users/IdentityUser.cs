@@ -33,7 +33,16 @@ public sealed class IdentityUser : AggregateRoot<Guid>
     /// <summary>Phase 3 C8: email address from the user events (lower-cased), used to find the user for a password reset.</summary>
     public string? Email { get; private set; }
 
-    public static IdentityUser Create(Guid userId, string username, string displayName, Guid? defaultOrganizationId, IEnumerable<Guid> organizationIds) =>
+    /// <summary>
+    /// The temporary first-time setup account (TemporarySetupAccount.md). While it has no organisation it signs in to
+    /// a setup session (see <see cref="InSetup"/>); once assigned it signs in like every other user.
+    /// </summary>
+    public bool TemporarySetup { get; private set; }
+
+    /// <summary>Setup account without any organisation: the only case in which a session has no organisation.</summary>
+    public bool InSetup => TemporarySetup && OrganizationIds.Count == 0;
+
+    public static IdentityUser Create(Guid userId, string username, string displayName, Guid? defaultOrganizationId, IEnumerable<Guid> organizationIds, bool temporarySetup = false) =>
         new()
         {
             Id = userId,
@@ -41,6 +50,7 @@ public sealed class IdentityUser : AggregateRoot<Guid>
             DisplayName = Limit(displayName.Trim(), DisplayNameMaxLength),
             DefaultOrganizationId = defaultOrganizationId,
             OrganizationIds = organizationIds.Distinct().ToList(),
+            TemporarySetup = temporarySetup,
         };
 
     /// <summary>Usernames are compared case-insensitively: trimmed and stored lower-case.</summary>

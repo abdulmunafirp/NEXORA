@@ -57,6 +57,32 @@ public sealed class UserReactivatedHandler(ContactProjector projector)
 }
 
 /// <summary>
+/// <c>UserRemovedV1</c> → the contact is deleted (TemporarySetupAccount.md, decision D1: only the temporary first-time
+/// setup account is ever removed). Idempotent; an unknown contact only marks the event.
+/// </summary>
+public sealed class UserRemovedHandler(INotificationStore store, IProcessedEventStore processed, IUnitOfWork unitOfWork)
+{
+    public const string ConsumerName = "notification.user-removed";
+
+    public async Task Handle(UserRemovedV1 removed, CancellationToken cancellationToken)
+    {
+        if (await processed.HasBeenProcessedAsync(removed.EventId, ConsumerName, cancellationToken))
+        {
+            return;
+        }
+
+        var contacts = await store.FindContactsAsync([removed.TargetUserId], cancellationToken);
+        if (contacts.TryGetValue(removed.TargetUserId, out var contact))
+        {
+            store.Remove(contact);
+        }
+
+        processed.MarkProcessed(removed.EventId, ConsumerName);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+}
+
+/// <summary>
 /// N10: loads every user's contact from <c>UserDirectory.ListContacts</c> – at the first start and whenever a consumer
 /// met a recipient without a contact. Directory rows are stamped with the read time; an event newer than the read wins.
 /// </summary>

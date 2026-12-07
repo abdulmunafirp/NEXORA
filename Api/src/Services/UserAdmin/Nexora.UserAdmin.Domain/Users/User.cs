@@ -51,6 +51,12 @@ public sealed partial class User : AuditableAggregateRoot<Guid>
 
     public bool SystemDefined { get; private set; }
 
+    /// <summary>
+    /// The temporary first-time setup account (TemporarySetupAccount.md): created on an empty installation without an
+    /// organisation, removed automatically once a permanent System Administrator has signed in. Never system-defined.
+    /// </summary>
+    public bool TemporarySetup { get; private set; }
+
     public DateTimeOffset? DeactivatedAt { get; private set; }
 
     public string? DeactivatedReason { get; private set; }
@@ -109,6 +115,53 @@ public sealed partial class User : AuditableAggregateRoot<Guid>
         }
 
         return user;
+    }
+
+    /// <summary>
+    /// Creates the temporary first-time setup account (TemporarySetupAccount.md §3.1 A): active, without organisation
+    /// (the only user allowed to have none, and only until <see cref="AssignFirstOrganization"/>), not system-defined.
+    /// </summary>
+    public static User CreateTemporarySetupAccount(string username, string email, string firstName, string lastName)
+    {
+        var normalisedUsername = (username ?? string.Empty).Trim().ToLowerInvariant();
+        if (!UsernamePattern().IsMatch(normalisedUsername))
+        {
+            throw new DomainException("user.username_invalid", "Username must be 3-100 characters: letters, digits, '.', '_' or '-'.");
+        }
+
+        var trimmedEmail = (email ?? string.Empty).Trim();
+        if (trimmedEmail.Length is 0 or > EmailMaxLength || !MailAddress.TryCreate(trimmedEmail, out _))
+        {
+            throw new DomainException("user.email_invalid", "A valid email address is required.");
+        }
+
+        var first = RequiredName(firstName, "first name");
+        var last = RequiredName(lastName, "last name");
+        return new User
+        {
+            Id = Guid.CreateVersion7(),
+            Username = normalisedUsername,
+            Email = trimmedEmail,
+            FirstName = first,
+            LastName = last,
+            DisplayName = $"{first} {last}",
+            TemporarySetup = true,
+        };
+    }
+
+    /// <summary>
+    /// Assigns the first organisation to the temporary setup account (TemporarySetupAccount.md §3.1 C), as its default.
+    /// Allowed only for that account while it has no organisation.
+    /// </summary>
+    public void AssignFirstOrganization(Guid organizationId)
+    {
+        if (!TemporarySetup || _organizations.Count > 0)
+        {
+            throw new DomainException("user.setup_assignment_invalid", "Only the temporary setup account without an organisation can receive its first organisation this way.");
+        }
+
+        _organizations.Add(new UserOrganization(Id, organizationId, isDefault: true));
+        DefaultOrganizationId = organizationId;
     }
 
     /// <summary>Identity created the credential record. Idempotent.</summary>

@@ -310,6 +310,12 @@ namespace Nexora.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnName("organization_ids")
                         .HasDefaultValueSql("'{}'");
 
+                    b.Property<bool>("TemporarySetup")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("temporary_setup");
+
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasMaxLength(100)

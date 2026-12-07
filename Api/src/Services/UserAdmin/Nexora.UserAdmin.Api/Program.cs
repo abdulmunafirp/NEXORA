@@ -3,6 +3,7 @@ using Nexora.BuildingBlocks.Messaging;
 using Nexora.BuildingBlocks.Messaging.DeadLetters;
 using Nexora.BuildingBlocks.Security;
 using Nexora.BuildingBlocks.Web;
+using Nexora.UserAdmin.Api.Controllers;
 using Nexora.UserAdmin.Api.Grpc;
 using Nexora.UserAdmin.Application.Organizations;
 using Nexora.UserAdmin.Infrastructure;
@@ -18,6 +19,7 @@ builder.AddNexoraServiceDefaults(ServiceName, ApiTitle);
 // GetOrganization / GetDescendants, and only with admin.organization.view in the token (OrganizationGrpcService).
 builder.AddNexoraServiceAuthentication();
 builder.Services.AddNexoraControllers();
+builder.AddNexoraSetupPolicy(); // first-time setup endpoints only (TemporarySetupAccount.md)
 builder.Services.AddGrpc();
 
 // Database first: its startup migrations must finish before Wolverine starts processing messages.

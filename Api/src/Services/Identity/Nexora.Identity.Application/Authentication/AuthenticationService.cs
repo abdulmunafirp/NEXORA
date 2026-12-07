@@ -161,15 +161,28 @@ public sealed partial class AuthenticationService(
 
     /// <summary>
     /// Creates the session and the first refresh token, records the successful login and signs the access token
-    /// (§1.4 step 4). Fails with <c>NoOrganization</c> when the user has no assigned organisation.
+    /// (§1.4 step 4). Fails with <c>NoOrganization</c> when the user has no assigned organisation – except the temporary
+    /// first-time setup account while it has none (TemporarySetupAccount.md): it gets a setup session (organisation
+    /// <see cref="Guid.Empty"/>, token without <c>org</c>, with <c>nexora_setup</c>) that only the setup API accepts.
     /// </summary>
     private async Task<AuthOutcome> CompleteSignInAsync(IdentityUser user, string attemptedName, CancellationToken cancellationToken)
     {
-        if (user.LoginOrganization() is not { } organizationId)
+        Guid organizationId;
+        if (user.LoginOrganization() is { } assigned)
+        {
+            organizationId = assigned;
+        }
+        else if (user.InSetup)
+        {
+            organizationId = Guid.Empty;
+        }
+        else
         {
             return await RecordFailureAsync(user.Id, attemptedName, LoginResults.NoOrganization, AuthAuditActions.LoginFailed, null, cancellationToken);
         }
 
+        var setupSession = organizationId == Guid.Empty;
+        Guid? auditOrganizationId = setupSession ? null : organizationId;
         var now = Now;
         var session = UserSession.Start(user.Id, organizationId, now, _settings.SessionIdleLifetime, _settings.SessionAbsoluteLifetime, client.ClientIp, client.UserAgent);
         var (value, hash) = RefreshTokenValues.Create();
@@ -178,8 +191,14 @@ public sealed partial class AuthenticationService(
         store.Add(refresh);
         user.RecordLogin(now);
         AddAttempt(user.Id, attemptedName, LoginResults.Succeeded, session.Id);
-        await AuditAsync(AuthAuditActions.LoginSucceeded, AuditOutcomes.Succeeded, $"User '{user.Username}' logged in.", user.Id, organizationId, new Dictionary<string, object?> { ["sessionId"] = session.Id }, cancellationToken);
-        await publisher.PublishAsync(new UserLoginRecordedV1(user.Id, now) { UserId = user.Id.ToString(), OrganizationId = organizationId });
+        var metadata = new Dictionary<string, object?> { ["sessionId"] = session.Id };
+        if (setupSession)
+        {
+            metadata["setupSession"] = true;
+        }
+
+        await AuditAsync(AuthAuditActions.LoginSucceeded, AuditOutcomes.Succeeded, $"User '{user.Username}' logged in.", user.Id, auditOrganizationId, metadata, cancellationToken);
+        await publisher.PublishAsync(new UserLoginRecordedV1(user.Id, now) { UserId = user.Id.ToString(), OrganizationId = auditOrganizationId });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var access = tokens.Issue(user, session, now);

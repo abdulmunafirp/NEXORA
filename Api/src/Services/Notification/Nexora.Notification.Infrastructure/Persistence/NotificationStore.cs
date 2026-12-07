@@ -89,6 +89,8 @@ public sealed class NotificationStore(NotificationDbContext context) : INotifica
 
     public void Add(UserContact contact) => context.Contacts.Add(contact);
 
+    public void Remove(UserContact contact) => context.Contacts.Remove(contact);
+
     public Task<ContactSyncState?> GetContactSyncStateAsync(CancellationToken cancellationToken) =>
         context.ContactSyncStates.FirstOrDefaultAsync(s => s.Id == ContactSyncState.SingletonId, cancellationToken);
 

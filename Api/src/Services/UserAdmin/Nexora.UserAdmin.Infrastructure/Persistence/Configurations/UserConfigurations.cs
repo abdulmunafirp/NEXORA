@@ -24,6 +24,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.IdentityStatus).HasMaxLength(30).IsRequired().HasDefaultValue(IdentityStatus.Pending);
         builder.HasOne<OrganizationUnit>().WithMany().HasForeignKey(u => u.DefaultOrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(u => u.SystemDefined).HasDefaultValue(false);
+        builder.Property(u => u.TemporarySetup).HasDefaultValue(false);
         builder.Property(u => u.DeactivatedReason).HasMaxLength(500);
         builder.Property(u => u.RowVersion).IsRowVersion();
         AuditColumns.Map(builder);
@@ -59,5 +60,19 @@ internal sealed class UserOrganizationConfiguration : IEntityTypeConfiguration<U
         builder.HasIndex(o => o.UserId).IsUnique().HasFilter("is_default").HasDatabaseName("ux_user_organizations_user_id_default");
         builder.Property(o => o.IsDefault).HasDefaultValue(false);
         AuditColumns.Map(builder);
+    }
+}
+
+/// <summary>One-time first-installation marker (single row, TemporarySetupAccount.md).</summary>
+internal sealed class SetupStateConfiguration : IEntityTypeConfiguration<SetupState>
+{
+    public void Configure(EntityTypeBuilder<SetupState> builder)
+    {
+        builder.ToTable("setup_state", t => t.HasCheckConstraint("ck_setup_state_singleton", "id = 1"));
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.SetupAccountId).IsRequired();
+        builder.Property(s => s.SetupAccountCreatedAt).IsRequired();
+        builder.Ignore(s => s.IsCompleted);
     }
 }

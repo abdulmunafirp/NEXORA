@@ -21,4 +21,11 @@ public static class NexoraClaimTypes
 
     /// <summary>Unique token identifier.</summary>
     public const string TokenId = "jti";
+
+    /// <summary>
+    /// Present (value <c>true</c>) only in tokens of the temporary first-time setup account's setup session
+    /// (TemporarySetupAccount.md). Such tokens carry no <see cref="Organization"/>, so every permission check denies
+    /// them; only the setup endpoints accept them.
+    /// </summary>
+    public const string SetupSession = "nexora_setup";
 }

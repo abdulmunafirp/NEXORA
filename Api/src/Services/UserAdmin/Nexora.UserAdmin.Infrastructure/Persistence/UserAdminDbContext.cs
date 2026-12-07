@@ -42,6 +42,8 @@ public sealed class UserAdminDbContext(DbContextOptions<UserAdminDbContext> opti
 
     public DbSet<UserDataScope> UserDataScopes => Set<UserDataScope>();
 
+    public DbSet<SetupState> SetupStates => Set<SetupState>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);

@@ -6,6 +6,7 @@ using Nexora.BuildingBlocks.Messaging;
 using Nexora.BuildingBlocks.Security.Authorization;
 using Nexora.UserAdmin.Application.Authorization;
 using Nexora.UserAdmin.Application.Organizations;
+using Nexora.UserAdmin.Application.Setup;
 using Nexora.UserAdmin.Application.Users;
 using Nexora.UserAdmin.Infrastructure.Authorization;
 using Nexora.UserAdmin.Infrastructure.Persistence;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         builder.Services.AddScoped<IOrganizationLookup, OrganizationRepository>();
         builder.Services.AddScoped<IUserRepository, UserRepository>();
+        builder.Services.AddScoped<ISetupRepository, SetupRepository>();
         builder.Services.AddScoped<IUserAvatarRepository, UserAvatarRepository>();
         builder.Services.AddOptions<ProfileOptions>()
             .Bind(builder.Configuration.GetSection(ProfileOptions.SectionName))
@@ -52,6 +54,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<IDataSeeder<UserAdminDbContext>, AuthorizationReferenceDataSeeder>();
 
         builder.Services.Configure<BootstrapOptions>(builder.Configuration.GetSection(BootstrapOptions.SectionName));
+        builder.Services.Configure<SetupAccountOptions>(builder.Configuration.GetSection(SetupAccountOptions.SectionName));
         builder.Services.Configure<SampleSeedOptions>(builder.Configuration.GetSection(SampleSeedOptions.SectionName));
         builder.Services.Configure<ProvisioningOptions>(builder.Configuration.GetSection(ProvisioningOptions.SectionName));
         builder.Services.AddHostedService<UserAdminStartupInitializer>();

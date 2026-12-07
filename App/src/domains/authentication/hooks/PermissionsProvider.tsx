@@ -5,10 +5,13 @@ import { permissionApi } from '../services/permissionApi';
 import { useAuth } from './authContext';
 import { PermissionsContext, type PermissionsContextValue } from './permissionsContext';
 
-/** Session key: permissions belong to one user in one organisation; a token refresh keeps the key. */
+/**
+ * Session key: permissions belong to one user in one organisation; a token refresh keeps the key. A setup session has
+ * no organisation and no permissions, so nothing is loaded for it.
+ */
 function useSessionKey(): string | null {
   const { session } = useAuth();
-  return session ? `${session.claims.userId}:${session.claims.organizationId}` : null;
+  return session && !session.claims.setupSession ? `${session.claims.userId}:${session.claims.organizationId}` : null;
 }
 
 function statusOf(state: AsyncData<EffectivePermissionsDto | null>): PermissionsStatus {

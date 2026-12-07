@@ -24,10 +24,12 @@ export function readClaims(token: string): AccessTokenClaims | null {
   try {
     const payload = JSON.parse(decodeBase64Url(parts[1])) as Record<string, unknown>;
     const [userId, sessionId, organizationId] = ['sub', 'sid', 'org'].map((name) => readString(payload, name));
-    if (!userId || !sessionId || !organizationId || typeof payload.exp !== 'number') {
+    // A setup session (temporary setup account, no organisation yet) is the only token without 'org'.
+    const setupSession = !organizationId && readString(payload, 'nexora_setup') === 'true';
+    if (!userId || !sessionId || !(organizationId || setupSession) || typeof payload.exp !== 'number') {
       return null;
     }
-    return { userId, sessionId, organizationId, displayName: readString(payload, 'name') ?? '', expiresAt: payload.exp * 1000 };
+    return { userId, sessionId, organizationId: organizationId ?? '', displayName: readString(payload, 'name') ?? '', expiresAt: payload.exp * 1000, setupSession };
   } catch {
     return null;
   }

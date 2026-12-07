@@ -37,6 +37,8 @@ public sealed class IdentityStore(IdentityDbContext context) : IIdentityStore
 
     public void Add(IdentityUser user) => context.Users.Add(user);
 
+    public void Remove(IdentityUser user) => context.Users.Remove(user);
+
     public void Add(UserCredential credential) => context.Credentials.Add(credential);
 
     public void Add(PasswordHistoryEntry entry) => context.PasswordHistory.Add(entry);

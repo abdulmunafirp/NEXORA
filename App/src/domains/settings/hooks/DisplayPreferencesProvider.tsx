@@ -11,7 +11,8 @@ import { settingService } from '../services/settingService';
  */
 export function DisplayPreferencesProvider({ children }: { readonly children: ReactNode }) {
   const { session } = useAuth();
-  const key = session ? `${session.claims.userId}:${session.claims.organizationId}` : null;
+  // A setup session has no organisation (and its token is refused here): the defaults apply.
+  const key = session && !session.claims.setupSession ? `${session.claims.userId}:${session.claims.organizationId}` : null;
   const { state, reload } = useAsyncData(async (signal) => {
     if (!key) return null;
     const loaded = await settingService.display(signal);

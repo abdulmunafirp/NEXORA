@@ -34,7 +34,7 @@
     Copyright: (c) 2026 NEXORA
 #>
 param(
-    [ValidateSet('All', 'Regression', 'DeadLetterReplay', 'ForwardedHeaders', 'Audit', 'Organization', 'Users', 'Identity', 'Authorization', 'DataScopes', 'Configuration', 'DataTable', 'UiRefinements', 'DataModel', 'AccountingConfig', 'Journals', 'Workflow', 'Posting', 'Ledger', 'AccountsNextStep', 'Parties', 'Vouchers', 'Bank', 'Allocations', 'OpeningBalances', 'EventMapping', 'AutoPosting', 'YearEnd', 'ControlAccounts', 'ReportingProjections', 'ReportingRebuild', 'ReportingReferenceSync', 'ReportingReferenceReconcile', 'FinancialReports', 'Registers', 'Notifications', 'PasswordReset', 'Documents', 'Dashboard', 'Phase2BExit', 'Phase2AExit', 'Phase1Exit')] [string] $Suite = 'All',
+    [ValidateSet('All', 'Regression', 'DeadLetterReplay', 'ForwardedHeaders', 'Audit', 'Organization', 'Users', 'Identity', 'Authorization', 'DataScopes', 'Configuration', 'DataTable', 'UiRefinements', 'DataModel', 'AccountingConfig', 'Journals', 'Workflow', 'Posting', 'Ledger', 'AccountsNextStep', 'Parties', 'Vouchers', 'Bank', 'Allocations', 'OpeningBalances', 'EventMapping', 'AutoPosting', 'YearEnd', 'ControlAccounts', 'ReportingProjections', 'ReportingRebuild', 'ReportingReferenceSync', 'ReportingReferenceReconcile', 'FinancialReports', 'Registers', 'Notifications', 'Setup', 'PasswordReset', 'Documents', 'Dashboard', 'Phase2BExit', 'Phase2AExit', 'Phase1Exit')] [string] $Suite = 'All',
     [switch] $IncludeOutageTests
 )
 
@@ -139,6 +139,7 @@ if ($Suite -in 'All', 'ReportingReferenceReconcile') { . (Join-Path $PSScriptRoo
 if ($Suite -in 'All', 'FinancialReports') { . (Join-Path $PSScriptRoot 'FinancialReports.Tests.ps1') }
 if ($Suite -in 'All', 'Registers') { . (Join-Path $PSScriptRoot 'Registers.Tests.ps1') }
 if ($Suite -in 'All', 'Notifications') { . (Join-Path $PSScriptRoot 'Notifications.Tests.ps1') }
+if ($Suite -in 'All', 'Setup') { . (Join-Path $PSScriptRoot 'Setup.Tests.ps1') }
 if ($Suite -in 'All', 'PasswordReset') { . (Join-Path $PSScriptRoot 'PasswordReset.Tests.ps1') }
 if ($Suite -in 'All', 'Documents') { . (Join-Path $PSScriptRoot 'Documents.Tests.ps1') }
 if ($Suite -in 'All', 'Dashboard') { . (Join-Path $PSScriptRoot 'Dashboard.Tests.ps1') }

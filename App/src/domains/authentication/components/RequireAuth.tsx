@@ -9,7 +9,7 @@ import { loginUrl } from '../navigation/returnUrl';
  * /login with the current location as return URL (and the "session expired" notice when it ended on its own).
  */
 export function RequireAuth({ children }: { readonly children: ReactNode }) {
-  const { status, sessionExpired } = useAuth();
+  const { status, session, sessionExpired } = useAuth();
   const location = useLocation();
   if (status === 'initializing') {
     return (
@@ -20,6 +20,10 @@ export function RequireAuth({ children }: { readonly children: ReactNode }) {
   }
   if (status === 'anonymous') {
     return <Navigate to={loginUrl(`${location.pathname}${location.search}`, sessionExpired)} replace />;
+  }
+  if (session?.claims.setupSession) {
+    // The temporary setup account has no organisation yet: only the setup page works for it.
+    return <Navigate to="/setup" replace />;
   }
   return children;
 }

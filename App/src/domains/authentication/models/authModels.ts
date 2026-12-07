@@ -9,8 +9,14 @@ export interface TokenResponseDto {
 export interface AccessTokenClaims {
   readonly userId: string;
   readonly sessionId: string;
+  /** Active organisation; empty only in a setup session. */
   readonly organizationId: string;
   readonly displayName: string;
+  /**
+   * First-time setup session of the temporary setup account (claim nexora_setup, no organisation). It can only use
+   * the setup page; every other API refuses its token, so nothing else is loaded for it.
+   */
+  readonly setupSession: boolean;
   /** Expiry as epoch milliseconds. */
   readonly expiresAt: number;
 }

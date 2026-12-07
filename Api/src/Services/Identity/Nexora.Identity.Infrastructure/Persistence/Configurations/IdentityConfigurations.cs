@@ -23,6 +23,10 @@ internal sealed class IdentityUserConfiguration : IEntityTypeConfiguration<Ident
         // Phase 3 C8: lower-cased; not unique here – User Administration owns uniqueness, a second match counts as no match.
         builder.Property(u => u.Email).HasMaxLength(IdentityUser.EmailMaxLength);
         builder.HasIndex(u => u.Email).HasDatabaseName("ix_identity_users_email");
+
+        // Temporary first-time setup account (TemporarySetupAccount.md); false for every other user.
+        builder.Property(u => u.TemporarySetup).HasDefaultValue(false);
+        builder.Ignore(u => u.InSetup);
     }
 }
 

@@ -837,6 +837,33 @@ namespace Nexora.UserAdmin.Infrastructure.Persistence.Migrations
                     b.ToTable("organization_unit_type_parents", "useradmin");
                 });
 
+            modelBuilder.Entity("Nexora.UserAdmin.Domain.Users.SetupState", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("SetupAccountCreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("setup_account_created_at");
+
+                    b.Property<Guid>("SetupAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("setup_account_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_setup_state");
+
+                    b.ToTable("setup_state", "useradmin", t =>
+                        {
+                            t.HasCheckConstraint("ck_setup_state_singleton", "id = 1");
+                        });
+                });
+
             modelBuilder.Entity("Nexora.UserAdmin.Domain.Users.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -932,6 +959,12 @@ namespace Nexora.UserAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("system_defined");
+
+                    b.Property<bool>("TemporarySetup")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("temporary_setup");
 
                     b.Property<string>("Username")
                         .IsRequired()

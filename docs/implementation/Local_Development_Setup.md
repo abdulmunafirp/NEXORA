@@ -189,7 +189,7 @@ powershell -ExecutionPolicy Bypass -File tools\local-dev\rabbitmqctl.ps1 list_qu
 | Script | Purpose |
 |---|---|
 | `common.ps1` | Ports, names, paths, credential helpers, NEXORA RabbitMQ environment (applied per call and restored) |
-| `setup-postgres.ps1` | Creates role `nexora`, runtime role `nexora_audit_app` and databases `nexora_*`; revokes `CONNECT` from `PUBLIC` on them (create-only, idempotent) |
+| `setup-postgres.ps1` | Creates role `nexora`, runtime roles `nexora_audit_app` / `nexora_engine_app` and databases `nexora_*`; revokes `CONNECT` from `PUBLIC` on them (create-only, idempotent). `-Environment Qa\|Staging\|Prod` creates a separate set (`nexora_identity_qa`, owner `nexora_qa`, runtime logins `nexora_qa_audit_app` / `nexora_qa_engine_app`, credentials `Qa.PostgresPassword`, ...; no `_setuptest` databases); those runtime logins join `nexora_audit_app` / `nexora_engine_app` for the migrations' table rights. Production next to another environment, or Dev next to another environment, needs a typed `SHARE` (with Dev on the same server the other environments' runtime logins can also open the Dev audit and engine databases). `-Port` selects another PostgreSQL instance. Default `Dev`: unchanged |
 | `setup-jwt-keys.ps1` (+ `jwt-keygen/JwtKeyGen.cs`) | Creates the RSA 3072 signing key pair and `keys\keys.json`; `-Rotate` adds a new active key and keeps the old public key listed |
 | `start-rabbitmq.ps1` / `stop-rabbitmq.ps1` | Starts/stops node `nexora@localhost`; on start ensures vhost `nexora`, user `nexora` (administrator tag), removes `guest` |
 | `rabbitmqctl.ps1` | `rabbitmqctl` bound to the NEXORA node |
@@ -245,7 +245,7 @@ Reset: stop both services, delete the `local-dev` folder, drop the `nexora_*` da
 
 ## 8. Adding a service database
 
-Add the name to `$NexoraDatabases` in `tools/local-dev/common.ps1`, run `setup-postgres.ps1` again, and set the service's connection strings and public signing keys in its user secrets (extend `configure-secrets.ps1`; add the project to the public-key targets). For the container path also add it to `NEXORA_DATABASES` in `deploy/` (Docker work is deferred for now).
+Add the name to `$NexoraDatabases` in `tools/local-dev/common.ps1` (Qa / Staging / Prod pick it up with their suffix), run `setup-postgres.ps1` again (and with `-Environment` for every other environment in use), and set the service's connection strings and public signing keys in its user secrets (extend `configure-secrets.ps1`; add the project to the public-key targets). For the container path also add it to `NEXORA_DATABASES` in `deploy/` (Docker work is deferred for now).
 
 ## 9. Troubleshooting
 

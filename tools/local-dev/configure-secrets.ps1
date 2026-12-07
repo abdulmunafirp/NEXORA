@@ -10,6 +10,8 @@
       Identity       : Jwt:ActiveKeyId + Jwt:SigningKeys:<kid>:PrivateKeyPath (private key path only, never the key)
                        Bootstrap:AdminInitialPassword (temporary password of the bootstrap administrator, generated
                        once and kept in credentials.json as IdentityBootstrapAdminPassword)
+                       Bootstrap:SetupAccountInitialPassword (temporary password of the first-time setup account,
+                       generated once and kept in credentials.json as IdentitySetupAccountPassword)
       Every service and the gateway : Authentication:SigningKeys:<n>:{KeyId,PublicKeyPath} for every key in the
                        manifest (IdentityAndAuthentication.md §1.3; the old dotnet user-jwts keys are removed)
       Gateway        : Kestrel:Endpoints:Http:Url = http://localhost:17000 (7000 is held by HTTP.sys)
@@ -123,6 +125,9 @@ Write-NexoraOk 'Database, RabbitMq, Redis (permission cache) set'
 # Identity (IdentityAndAuthentication.md §1.3, §1.9): only the path of the private key goes into user secrets.
 Write-NexoraStep 'Identity service connection strings, private key path and bootstrap password'
 $bootstrapPassword = Get-NexoraCredential 'IdentityBootstrapAdminPassword' -Create
+# Temporary first-time setup account (TemporarySetupAccount.md): its initial password, used only on an installation
+# without any organisation and user (never on the Development database, which seeds its sample hierarchy).
+$setupAccountPassword = Get-NexoraCredential 'IdentitySetupAccountPassword' -Create
 # Service identity (P2B-Q17): one generated client secret, stored in credentials.json and in the user secrets of
 # Identity (ServiceTokens:Clients:nexora-engine:Secret) and the Accounting Engine (ServiceIdentity:ClientSecret).
 $engineClientSecret = Get-NexoraCredential 'EngineServiceClientSecret' -Create
@@ -138,11 +143,12 @@ Set-UserSecrets $identityProject @{
     'Jwt:ActiveKeyId'                                            = $activeKey.keyId
     "Jwt:SigningKeys:$($activeKey.keyId):PrivateKeyPath"         = $activeKey.privateKeyPath
     'Bootstrap:AdminInitialPassword'                             = $bootstrapPassword
+    'Bootstrap:SetupAccountInitialPassword'                      = $setupAccountPassword
     'ServiceTokens:Clients:nexora-engine:Secret'                 = $engineClientSecret
     'ServiceTokens:Clients:nexora-reporting:Secret'              = $reportingClientSecret
     'ServiceTokens:Clients:nexora-notification:Secret'           = $notificationClientSecret
 }
-Write-NexoraOk "Database, RabbitMq, Redis, active key $($activeKey.keyId), bootstrap password, service client secrets set"
+Write-NexoraOk "Database, RabbitMq, Redis, active key $($activeKey.keyId), bootstrap and setup-account passwords, service client secrets set"
 
 # Configuration (ConfigurationSettings.md): Redis holds the shared settings cache layers and the permission cache.
 Write-NexoraStep 'Configuration service connection strings'

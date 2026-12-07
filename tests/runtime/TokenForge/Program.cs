@@ -1,6 +1,7 @@
 // NEXORA runtime test helper (not a unit test): prints crafted access tokens, one "label=token" line per case,
 // for the token-rejection checks of the Identity suite (IdentityAndAuthentication.md §2 "Login and tokens").
 //   dotnet run -- <private-key-pem-path> <kid> <issuer> <audience> <sub> <sid> <org>
+// Also used by Setup.Tests.ps1 ("setup-session": no org, claim nexora_setup).
 // "valid" is a positive control signed exactly like the Identity Service signs; every other case breaks one rule.
 // The private key is the local development key; the tool never prints or stores it.
 using System.Security.Cryptography;
@@ -35,6 +36,8 @@ Print("wrong-audience", Create(realKey, SecurityAlgorithms.RsaSha256, audienceOv
 Print("wrong-type", Create(realKey, SecurityAlgorithms.RsaSha256, type: "JWT"));
 Print("unknown-kid", Create(new RsaSecurityKey(rsa) { KeyId = "unknown-kid" }, SecurityAlgorithms.RsaSha256));
 Print("missing-sid", Create(realKey, SecurityAlgorithms.RsaSha256, withSession: false));
+// Temporary setup account (TemporarySetupAccount.md): a correctly signed setup-session token without an organisation.
+Print("setup-session", Create(realKey, SecurityAlgorithms.RsaSha256, withOrganization: false, setupSession: true));
 return 0;
 
 string Create(
@@ -45,19 +48,30 @@ string Create(
     string? issuerOverride = null,
     string? audienceOverride = null,
     string type = "at+jwt",
-    bool withSession = true)
+    bool withSession = true,
+    bool withOrganization = true,
+    bool setupSession = false)
 {
     var iat = issuedAt ?? now;
     var claims = new Dictionary<string, object>
     {
         ["sub"] = sub,
-        ["org"] = org,
         ["name"] = "Runtime Test",
         ["jti"] = Guid.NewGuid().ToString(),
     };
+    if (withOrganization)
+    {
+        claims["org"] = org;
+    }
+
     if (withSession)
     {
         claims["sid"] = sid;
+    }
+
+    if (setupSession)
+    {
+        claims["nexora_setup"] = "true";
     }
 
     var handler = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false };

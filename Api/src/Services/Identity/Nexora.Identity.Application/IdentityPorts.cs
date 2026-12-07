@@ -55,6 +55,12 @@ public sealed class BootstrapPasswordOptions
     public const string SectionName = "Bootstrap";
 
     public string? AdminInitialPassword { get; set; }
+
+    /// <summary>
+    /// Initial (temporary) password of the temporary first-time setup account (TemporarySetupAccount.md). A secret like
+    /// <see cref="AdminInitialPassword"/>; it must be changed at the first sign-in.
+    /// </summary>
+    public string? SetupAccountInitialPassword { get; set; }
 }
 
 /// <summary>Self-service password reset (section <c>Identity:PasswordReset</c>, Phase 3 C8, R2).</summary>
@@ -156,6 +162,9 @@ public interface IIdentityStore
     Task<IReadOnlyList<RefreshToken>> GetUnrevokedTokensAsync(Guid sessionId, CancellationToken cancellationToken);
 
     void Add(IdentityUser user);
+
+    /// <summary>Deletes the user; credential, password history, sessions, refresh and reset tokens and login attempts cascade.</summary>
+    void Remove(IdentityUser user);
 
     void Add(UserCredential credential);
 

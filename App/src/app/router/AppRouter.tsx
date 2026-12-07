@@ -3,6 +3,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { RequireAuth } from '@/domains/authentication/components/RequireAuth';
 import { RequirePermission } from '@/domains/authentication/components/RequirePermission';
+import { RequireSetupSession } from '@/domains/setup/components/RequireSetupSession';
 import { AppLayout } from '@/shared/layout/AppLayout';
 import { NotFoundPage } from '@/shared/pages/NotFoundPage';
 import { RouteErrorPage } from '@/shared/pages/RouteErrorPage';
@@ -14,6 +15,8 @@ const ChangePasswordPage = lazy(() => import('@/domains/authentication/pages/Cha
 // Phase 3 C8: self-service password reset (public).
 const ForgotPasswordPage = lazy(() => import('@/domains/authentication/pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('@/domains/authentication/pages/ResetPasswordPage'));
+// First-time setup by the temporary setup account (TemporarySetupAccount.md); outside the application shell.
+const SetupPage = lazy(() => import('@/domains/setup/pages/SetupPage'));
 
 function PublicPage({ children }: { readonly children: ReactNode }) {
   return <Suspense fallback={<Spin className="mt-24 block" />}>{children}</Suspense>;
@@ -29,6 +32,7 @@ const router = createBrowserRouter([
   { path: '/change-password', element: <PublicPage><ChangePasswordPage /></PublicPage>, errorElement: <RouteErrorPage /> },
   { path: '/forgot-password', element: <PublicPage><ForgotPasswordPage /></PublicPage>, errorElement: <RouteErrorPage /> },
   { path: '/reset-password', element: <PublicPage><ResetPasswordPage /></PublicPage>, errorElement: <RouteErrorPage /> },
+  { path: '/setup', element: <RequireSetupSession><PublicPage><SetupPage /></PublicPage></RequireSetupSession>, errorElement: <RouteErrorPage /> },
   {
     element: (
       <RequireAuth>

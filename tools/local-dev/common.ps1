@@ -31,7 +31,10 @@ $script:NexoraGatewayPort       = 17000  # 7000 is reserved by Windows HTTP.sys 
 $script:NexoraDbRole            = 'nexora'
 $script:NexoraDatabases         = @('nexora_sample', 'nexora_identity', 'nexora_useradmin', 'nexora_audit', 'nexora_config',
                                     'nexora_acct_config', 'nexora_acct_engine', 'nexora_workflow', 'nexora_reporting',
-                                    'nexora_notification', 'nexora_document')
+                                    'nexora_notification', 'nexora_document',
+                                    # Throw-away databases of the fresh-installation tests (TemporarySetupAccount.md, D4):
+                                    # emptied by tests\runtime\Setup.Tests.ps1 at every run, never used by the services.
+                                    'nexora_identity_setuptest', 'nexora_useradmin_setuptest')
 # Accounting Engine runtime login (PostingEngine.md §1.3, Phase2A_Database_Design.md §4.6): created with the Phase 2A
 # databases so the postgres admin password is entered once; table rights come with the Engine migrations (C5/C8).
 $script:NexoraEngineDatabase    = 'nexora_acct_engine'
@@ -42,6 +45,37 @@ $script:NexoraDbMaxPoolSize     = 8
 # Migrations run as $NexoraDbRole (owner) through ConnectionStrings:DatabaseOwner (AuditTrail.md §1.2).
 $script:NexoraAuditDatabase     = 'nexora_audit'
 $script:NexoraAuditAppRole      = 'nexora_audit_app'
+# Database environments (setup-postgres.ps1 -Environment). Dev keeps the names above unchanged.
+$script:NexoraEnvironments      = @('Dev', 'Qa', 'Staging', 'Prod')
+
+<#
+  Returns the PostgreSQL names of one environment. Dev: exactly the names above. Qa / Staging / Prod: every
+  database gets the suffix _qa / _staging / _prod, the environment has its own logins (nexora_qa,
+  nexora_qa_audit_app, nexora_qa_engine_app) and its own credential names (Qa.PostgresPassword, ...), and the
+  throw-away _setuptest databases are not created. The migrations grant table rights to nexora_audit_app /
+  nexora_engine_app; outside Dev these act as permission groups that the environment's runtime logins join.
+#>
+function Get-NexoraDbEnvironment([string] $Environment = 'Dev') {
+    $envName = $script:NexoraEnvironments | Where-Object { $_ -eq $Environment } | Select-Object -First 1
+    if (-not $envName) { throw "Unknown environment '$Environment'. Use one of: $($script:NexoraEnvironments -join ', ')." }
+    if ($envName -eq 'Dev') {
+        return [pscustomobject]@{
+            Name = 'Dev'; Suffix = ''; OwnerRole = $script:NexoraDbRole; Databases = $script:NexoraDatabases
+            AuditDatabase = $script:NexoraAuditDatabase; EngineDatabase = $script:NexoraEngineDatabase
+            AuditAppRole = $script:NexoraAuditAppRole; EngineAppRole = $script:NexoraEngineAppRole
+            CredentialPrefix = ''; IdentityDatabase = 'nexora_identity'
+        }
+    }
+    $suffix = '_' + $envName.ToLowerInvariant()
+    $databases = @($script:NexoraDatabases | Where-Object { $_ -notlike '*_setuptest' } | ForEach-Object { "$_$suffix" })
+    return [pscustomobject]@{
+        Name = $envName; Suffix = $suffix; OwnerRole = "$($script:NexoraDbRole)$suffix"; Databases = $databases
+        AuditDatabase = "$($script:NexoraAuditDatabase)$suffix"; EngineDatabase = "$($script:NexoraEngineDatabase)$suffix"
+        AuditAppRole = "$($script:NexoraDbRole)$($suffix)_audit_app"; EngineAppRole = "$($script:NexoraDbRole)$($suffix)_engine_app"
+        CredentialPrefix = "$envName."; IdentityDatabase = "nexora_identity$suffix"
+    }
+}
+
 # '@localhost' keeps node-to-CLI traffic on loopback (the machine host name resolves to a LAN address).
 $script:NexoraRabbitNodeName    = 'nexora@localhost'
 $script:NexoraRabbitUser        = 'nexora'

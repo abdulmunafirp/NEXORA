@@ -56,9 +56,21 @@ public static class SecurityServiceCollectionExtensions
     /// <summary>The only access-token type accepted (RFC 9068).</summary>
     public const string AccessTokenType = "at+jwt";
 
+    /// <summary>
+    /// Opt-in second bearer scheme for the first-time setup endpoints only (TemporarySetupAccount.md): the same
+    /// validation as the default scheme but without the <c>org</c> requirement, so a setup-session token (no
+    /// organisation) can authenticate there. Every other endpoint keeps the default scheme and refuses such tokens.
+    /// </summary>
+    public const string SetupSessionScheme = "NexoraSetupSession";
+
     private static readonly string[] RequiredClaims =
     [
         NexoraClaimTypes.Subject, NexoraClaimTypes.Session, NexoraClaimTypes.Organization, NexoraClaimTypes.TokenId,
+    ];
+
+    private static readonly string[] SetupSessionRequiredClaims =
+    [
+        NexoraClaimTypes.Subject, NexoraClaimTypes.Session, NexoraClaimTypes.TokenId,
     ];
 
     /// <summary>
@@ -87,7 +99,7 @@ public static class SecurityServiceCollectionExtensions
 
         builder.Services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, jwt => ConfigureJwtBearer(jwt, settings, signingKeys));
+            .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, jwt => ConfigureJwtBearer(jwt, settings, signingKeys, RequiredClaims));
 
         builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
@@ -100,6 +112,21 @@ public static class SecurityServiceCollectionExtensions
             authorization.SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         }
 
+        return builder;
+    }
+
+    /// <summary>
+    /// Registers <see cref="SetupSessionScheme"/> (call after <see cref="AddNexoraSecurity"/>; User Administration only).
+    /// It is never the default scheme: only an authorization policy that names it uses it, and that policy must also
+    /// require the <c>nexora_setup</c> claim (TemporarySetupAccount.md).
+    /// </summary>
+    public static IHostApplicationBuilder AddNexoraSetupSessionAuthentication(this IHostApplicationBuilder builder)
+    {
+        var settings = builder.Configuration.GetSection(JwtAuthenticationOptions.SectionName).Get<JwtAuthenticationOptions>()
+            ?? new JwtAuthenticationOptions();
+        var signingKeys = LoadSigningKeys(settings);
+        builder.Services.AddAuthentication()
+            .AddJwtBearer(SetupSessionScheme, jwt => ConfigureJwtBearer(jwt, settings, signingKeys, SetupSessionRequiredClaims));
         return builder;
     }
 
@@ -217,7 +244,7 @@ public static class SecurityServiceCollectionExtensions
         return keys;
     }
 
-    private static void ConfigureJwtBearer(JwtBearerOptions jwt, JwtAuthenticationOptions settings, List<RsaSecurityKey> signingKeys)
+    private static void ConfigureJwtBearer(JwtBearerOptions jwt, JwtAuthenticationOptions settings, List<RsaSecurityKey> signingKeys, string[] requiredClaims)
     {
         jwt.MapInboundClaims = false;
         var validation = jwt.TokenValidationParameters;
@@ -240,7 +267,7 @@ public static class SecurityServiceCollectionExtensions
         {
             OnTokenValidated = context =>
             {
-                var missing = RequiredClaims.FirstOrDefault(claim => string.IsNullOrEmpty(context.Principal?.FindFirst(claim)?.Value));
+                var missing = requiredClaims.FirstOrDefault(claim => string.IsNullOrEmpty(context.Principal?.FindFirst(claim)?.Value));
                 if (missing is not null)
                 {
                     context.Fail($"The access token has no '{missing}' claim.");

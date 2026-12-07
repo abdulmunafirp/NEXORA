@@ -13,6 +13,11 @@ namespace Nexora.Contracts.IntegrationEvents.Users;
 /// <param name="DefaultOrganizationId">Organisation activated at login.</param>
 /// <param name="OrganizationIds">Assigned financial-entity organisations.</param>
 /// <param name="IsBootstrap">The seeded initial administrator (Identity sets its initial password from its own secret).</param>
+/// <param name="IsTemporarySetup">
+/// The temporary first-time setup account (TemporarySetupAccount.md): no organisation yet; Identity sets its initial
+/// password from its own secret and opens setup sessions for it. Defaults to <c>false</c>, so earlier messages and
+/// consumers are unaffected.
+/// </param>
 public sealed record UserCreatedV1(
     Guid TargetUserId,
     string Username,
@@ -22,7 +27,8 @@ public sealed record UserCreatedV1(
     string DisplayName,
     Guid? DefaultOrganizationId,
     IReadOnlyList<Guid> OrganizationIds,
-    bool IsBootstrap) : IntegrationEvent;
+    bool IsBootstrap,
+    bool IsTemporarySetup = false) : IntegrationEvent;
 
 /// <summary>Published by User Administration when a user's profile or organisation assignments change.</summary>
 /// <param name="TargetUserId">Changed user.</param>
@@ -72,3 +78,10 @@ public sealed record UserDirectoryEntriesV1(IReadOnlyList<UserDirectoryEntry> En
 /// <summary>Published by User Administration when a user is reactivated.</summary>
 /// <param name="TargetUserId">Reactivated user.</param>
 public sealed record UserReactivatedV1(Guid TargetUserId) : IntegrationEvent;
+
+/// <summary>
+/// Published by User Administration when the temporary first-time setup account is removed after setup completed
+/// (TemporarySetupAccount.md). Services that keep a copy of the user delete it; the audit trail keeps its records.
+/// </summary>
+/// <param name="TargetUserId">Removed user.</param>
+public sealed record UserRemovedV1(Guid TargetUserId) : IntegrationEvent;

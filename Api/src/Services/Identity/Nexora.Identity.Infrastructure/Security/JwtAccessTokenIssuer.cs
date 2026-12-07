@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Nexora.BuildingBlocks.Security;
 using Nexora.Identity.Application;
 using Nexora.Identity.Domain.Sessions;
 using Nexora.Identity.Domain.Users;
@@ -73,11 +74,21 @@ public sealed class JwtAccessTokenIssuer : IAccessTokenIssuer
             {
                 [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),
                 ["sid"] = session.Id.ToString(),
-                ["org"] = session.ActiveOrganizationId.ToString(),
                 [JwtRegisteredClaimNames.Name] = user.DisplayName,
                 [JwtRegisteredClaimNames.Jti] = Guid.CreateVersion7().ToString(),
             },
         };
+
+        if (session.ActiveOrganizationId != Guid.Empty)
+        {
+            descriptor.Claims["org"] = session.ActiveOrganizationId.ToString();
+        }
+        else if (user.InSetup)
+        {
+            // Setup session of the temporary first-time setup account (TemporarySetupAccount.md): no organisation, so
+            // every permission check fails closed; only the setup API (policy on this claim) accepts the token.
+            descriptor.Claims[NexoraClaimTypes.SetupSession] = "true";
+        }
 
         return new IssuedAccessToken(_handler.CreateToken(descriptor), _settings.AccessTokenMinutes * 60);
     }

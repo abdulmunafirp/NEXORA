@@ -12,7 +12,8 @@ namespace Nexora.Identity.Application.Provisioning;
 /// <summary>
 /// <c>UserCreatedV1</c> → the local user copy and an empty credential record (§1.9), then
 /// <c>UserIdentityProvisionedV1</c>. For the bootstrap administrator the initial temporary password comes from the
-/// Identity Service's own secret <c>Bootstrap:AdminInitialPassword</c>. Idempotent: a user that already exists is
+/// Identity Service's own secret <c>Bootstrap:AdminInitialPassword</c>; for the temporary first-time setup account
+/// from <c>Bootstrap:SetupAccountInitialPassword</c> (TemporarySetupAccount.md). Idempotent: a user that already exists is
 /// announced as provisioned again (User Administration ignores the repeat) and nothing else changes.
 /// </summary>
 public sealed partial class UserCreatedHandler(
@@ -36,12 +37,16 @@ public sealed partial class UserCreatedHandler(
 
         if (await store.GetUserAsync(created.TargetUserId, cancellationToken) is null)
         {
-            var user = IdentityUser.Create(created.TargetUserId, created.Username, created.DisplayName, created.DefaultOrganizationId, created.OrganizationIds);
+            var user = IdentityUser.Create(created.TargetUserId, created.Username, created.DisplayName, created.DefaultOrganizationId, created.OrganizationIds, created.IsTemporarySetup);
             user.SetEmail(created.Email); // Phase 3 C8: password reset by email
             var credential = UserCredential.CreateFor(user.Id);
             if (created.IsBootstrap)
             {
                 SetBootstrapPassword(user, credential);
+            }
+            else if (created.IsTemporarySetup)
+            {
+                SetSetupAccountPassword(user, credential);
             }
 
             store.Add(user);
@@ -70,6 +75,22 @@ public sealed partial class UserCreatedHandler(
 
         credential.SetTemporaryPassword(hashing.Hash(user.Id, initial), timeProvider.GetUtcNow());
     }
+
+    private void SetSetupAccountPassword(IdentityUser user, UserCredential credential)
+    {
+        var initial = bootstrap.Value.SetupAccountInitialPassword;
+        if (string.IsNullOrEmpty(initial))
+        {
+            // Provisioned without a password: login answers AUTH_FAILED (PasswordNotSet) until one is set.
+            LogSetupPasswordMissing(logger, user.Username);
+            return;
+        }
+
+        credential.SetTemporaryPassword(hashing.Hash(user.Id, initial), timeProvider.GetUtcNow());
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Bootstrap:SetupAccountInitialPassword is not configured; temporary setup account {Username} has no password and cannot log in.")]
+    private static partial void LogSetupPasswordMissing(ILogger logger, string username);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Identity provisioned for user {Username} ({UserId}).")]
     private static partial void LogProvisioned(ILogger logger, string username, Guid userId);
@@ -181,6 +202,54 @@ public sealed class UserReactivatedHandler(IIdentityStore store, IProcessedEvent
         processedEvents.MarkProcessed(reactivated.EventId, ConsumerName);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
+}
+
+/// <summary>
+/// <c>UserRemovedV1</c> → the user is deleted with credential, password history, sessions, refresh and reset tokens and
+/// login attempts (database cascade). Sent only for the temporary first-time setup account (TemporarySetupAccount.md,
+/// decision D1). Audited. Idempotent: an unknown user (never provisioned, or already removed) only marks the event.
+/// </summary>
+public sealed partial class UserRemovedHandler(
+    IIdentityStore store,
+    IProcessedEventStore processedEvents,
+    IAuditPublisher audit,
+    IUnitOfWork unitOfWork,
+    ILogger<UserRemovedHandler> logger)
+{
+    public const string ConsumerName = "identity.user-removed";
+
+    public async Task Handle(UserRemovedV1 removed, CancellationToken cancellationToken)
+    {
+        if (await processedEvents.HasBeenProcessedAsync(removed.EventId, ConsumerName, cancellationToken))
+        {
+            return;
+        }
+
+        if (await store.GetUserAsync(removed.TargetUserId, cancellationToken) is { } user)
+        {
+            store.Remove(user);
+            await audit.RecordAsync(
+                new AuditEntry
+                {
+                    Category = AuditCategories.Security,
+                    Action = "auth.user.removed",
+                    Summary = $"Identity of '{user.Username}' removed with its credential and sessions.",
+                    EntityType = "User",
+                    EntityId = user.Id.ToString(),
+                    UserId = removed.UserId,
+                    OrganizationId = removed.OrganizationId,
+                    Metadata = new Dictionary<string, object?> { ["temporarySetup"] = user.TemporarySetup },
+                },
+                cancellationToken);
+            LogRemoved(logger, user.Username, user.Id);
+        }
+
+        processedEvents.MarkProcessed(removed.EventId, ConsumerName);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Identity removed for user {Username} ({UserId}).")]
+    private static partial void LogRemoved(ILogger logger, string username, Guid userId);
 }
 
 /// <summary>Shared steps of the provisioning consumers.</summary>

@@ -137,6 +137,15 @@
       "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
     },
     {
+      "Key": "setup-by-path",
+      "UpstreamPathTemplate": "/api/v1/setup/{everything}",
+      "UpstreamHttpMethod": [ "Get", "Post" ],
+      "DownstreamPathTemplate": "/api/v1/setup/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "localhost", "Port": 7121 } ],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "NexoraSetupSession" ] }
+    },
+    {
       "Key": "users",
       "UpstreamPathTemplate": "/api/v1/users",
       "UpstreamHttpMethod": [ "Get", "Post" ],
