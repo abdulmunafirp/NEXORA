@@ -37,7 +37,7 @@ const ageing = (side: 'Receivable' | 'Payable', family: string, party: string, c
   workflows: [{ title: 'Follow-up', description: `Ageing → ${party} statement → send the statement.` }],
   insights: [{ title: 'Past dates', description: 'An ageing at a past date uses the allocations made by then, so it matches what the books showed on that day.' }],
   tips: TIPS,
-  related: [{ path: side === 'Receivable' ? '/reports/customer-statement' : '/reports/supplier-statement', label: `${party.charAt(0).toUpperCase()}${party.slice(1)} statement` }, { path: '/accounts/parties', label: 'Customers and suppliers' }],
+  related: [{ path: side === 'Receivable' ? '/reports/customer-statement' : '/reports/supplier-statement', label: `${party.charAt(0).toUpperCase()}${party.slice(1)} statement` }, { path: side === 'Receivable' ? '/masters/customers' : '/masters/suppliers', label: side === 'Receivable' ? 'Customers' : 'Suppliers and karigars' }],
 });
 
 const statement = (party: 'Customer' | 'Supplier', family: string, ledger: string): ScreenHelp => ({
@@ -50,7 +50,7 @@ const statement = (party: 'Customer' | 'Supplier', family: string, ledger: strin
   workflows: [{ title: 'Balance confirmation', description: 'Send the PDF; the open items list what is still unpaid.' }],
   insights: [{ title: 'Default range', description: 'The statement opens for the financial year up to today.' }],
   tips: TIPS,
-  related: [{ path: party === 'Customer' ? '/reports/receivable-ageing' : '/reports/payable-ageing', label: `${ledger.charAt(0).toUpperCase()}${ledger.slice(1)} ageing` }, { path: '/accounts/parties', label: 'Customers and suppliers' }],
+  related: [{ path: party === 'Customer' ? '/reports/receivable-ageing' : '/reports/payable-ageing', label: `${ledger.charAt(0).toUpperCase()}${ledger.slice(1)} ageing` }, { path: party === 'Customer' ? '/masters/customers' : '/masters/suppliers', label: party === 'Customer' ? 'Customers' : 'Suppliers and karigars' }],
 });
 
 /** Help of Reports → Receivable / Payable ageing and Customer / Supplier statement (RegistersAndSubledgerReports.md §1.3, §1.4). */

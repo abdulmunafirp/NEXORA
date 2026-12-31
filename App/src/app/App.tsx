@@ -1,15 +1,15 @@
-import { App as AntApp, ConfigProvider } from 'antd';
+import { App as AntApp } from 'antd';
 import { AuthProvider } from '@/domains/authentication/hooks/AuthProvider';
 import { PermissionsProvider } from '@/domains/authentication/hooks/PermissionsProvider';
 import { DisplayPreferencesProvider } from '@/domains/settings/hooks/DisplayPreferencesProvider';
 import { ErrorBoundary } from '@/shared/errors/ErrorBoundary';
-import { appTheme, componentDefaults } from '@/shared/theme/theme';
+import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 import { AppRouter } from './router/AppRouter';
 
 export function App() {
   return (
     <ErrorBoundary>
-      <ConfigProvider theme={appTheme} {...componentDefaults}>
+      <ThemeProvider>
         <AntApp>
           <AuthProvider>
             <PermissionsProvider>
@@ -19,7 +19,7 @@ export function App() {
             </PermissionsProvider>
           </AuthProvider>
         </AntApp>
-      </ConfigProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

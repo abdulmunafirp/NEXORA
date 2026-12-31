@@ -45,8 +45,13 @@ app.UseNexoraDataScope();
 app.MapControllers();
 app.MapGrpcService<PostingStatusGrpcService>();
 app.MapGrpcService<LedgerFeedGrpcService>();
+app.MapGrpcService<PartyMigrationGrpcService>();
+app.MapGrpcService<PartyUsageGrpcService>();
 // Phase 3 C9: attachment access for the Document service (user token forwarded).
 app.MapGrpcService<DocumentOwnerGrpcService>();
+// Phase 4 C6: open items and bank accounts for the Purchasing payment screen (service tokens with accounts.payables.lookup).
+app.MapGrpcService<OpenItemsGrpcService>();
+app.MapGrpcService<BankAccountLookupGrpcService>();
 app.MapNexoraDeadLetterEndpoints();
 
 // JasperFx command line: plain start by default; 'codegen write' pre-generates Wolverine handler code (Dockerfile).

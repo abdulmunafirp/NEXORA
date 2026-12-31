@@ -14,8 +14,12 @@ namespace Nexora.AccountingEngine.Application.Posting;
 /// <remarks>Public on purpose: Wolverine's generated handler code cannot reference internal types.</remarks>
 public sealed class OpenItemWriter(IPartyRepository parties, IOpenItemRepository openItems)
 {
-    /// <summary>Creates the open items of the posted journal and returns them (the voucher's proposals are applied to them next).</summary>
-    public async Task<IReadOnlyList<OpenItem>> WriteAsync(Journal journal, IReadOnlyDictionary<Guid, AccountFacts> facts, string by, DateTimeOffset at, CancellationToken cancellationToken)
+    /// <summary>
+    /// Creates the open items of the posted journal and returns them (the voucher's proposals are applied to them next).
+    /// <paramref name="partyItemKind"/> (C6b, accounting events only): the kind of the non-invoice-side party items, e.g. <c>CreditNote</c>.
+    /// </summary>
+    public async Task<IReadOnlyList<OpenItem>> WriteAsync(Journal journal, IReadOnlyDictionary<Guid, AccountFacts> facts, string by, DateTimeOffset at, CancellationToken cancellationToken,
+        string? partyItemKind = null)
     {
         var partyLines = journal.JournalType == JournalTypes.Reversal || journal.Number is null ? [] : journal.Lines.Where(l => l.PartyId is not null).ToList();
         if (partyLines.Count == 0)
@@ -24,7 +28,8 @@ public sealed class OpenItemWriter(IPartyRepository parties, IOpenItemRepository
         }
 
         var lookup = await parties.GetManyAsync(journal.OrganizationId, partyLines.Select(l => l.PartyId!.Value).Distinct().ToList(), cancellationToken);
-        var created = partyLines.Select(line => OpenItem.Create(Source(journal, line, facts.GetValueOrDefault(line.LedgerAccountId)?.ControlKind, lookup[line.PartyId!.Value]), by, at)).ToList();
+        var created = partyLines.Select(line => OpenItem.Create(Source(journal, line, facts.GetValueOrDefault(line.LedgerAccountId)?.ControlKind, lookup[line.PartyId!.Value], partyItemKind), by, at))
+            .ToList();
         created.ForEach(openItems.Add);
         return created;
     }
@@ -44,10 +49,10 @@ public sealed class OpenItemWriter(IPartyRepository parties, IOpenItemRepository
         }
     }
 
-    private static OpenItemSource Source(Journal journal, JournalLine line, string? controlKind, Party party)
+    private static OpenItemSource Source(Journal journal, JournalLine line, string? controlKind, Party party, string? partyItemKind)
     {
         var debit = line.BaseDebit > 0;
-        var kind = Kind(journal.JournalType, controlKind, debit);
+        var kind = Kind(journal.JournalType, controlKind, debit, partyItemKind);
         var documentDate = line.DocumentDate ?? journal.JournalDate;
         var dueDate = line.DueDate ?? (kind is OpenItemKinds.Invoice or OpenItemKinds.Opening ? documentDate.AddDays(party.CreditDays) : documentDate);
         return new OpenItemSource(journal.OrganizationId, line.OrganizationUnitId, party.Id, line.LedgerAccountId, journal.Id, line.Id, journal.Number!, kind,
@@ -58,7 +63,7 @@ public sealed class OpenItemWriter(IPartyRepository parties, IOpenItemRepository
     /// Customer debit / supplier credit = invoice; the opposite side = credit note, or an advance when it comes from a
     /// receipt (customer) / payment (supplier); every party line of an opening journal = opening.
     /// </summary>
-    internal static string Kind(string journalType, string? controlKind, bool debit)
+    internal static string Kind(string journalType, string? controlKind, bool debit, string? partyItemKind = null)
     {
         if (journalType == JournalTypes.Opening)
         {
@@ -69,6 +74,12 @@ public sealed class OpenItemWriter(IPartyRepository parties, IOpenItemRepository
         if (invoiceSide)
         {
             return OpenItemKinds.Invoice;
+        }
+
+        // An accounting event may name the kind of its non-invoice-side items (C6b: a debit note is a CreditNote, not an advance).
+        if (journalType == JournalTypes.Auto && partyItemKind is OpenItemKinds.CreditNote or OpenItemKinds.Advance)
+        {
+            return partyItemKind;
         }
 
         // Receipts, payments and automatic postings (advance events) on the non-invoice side are advances.

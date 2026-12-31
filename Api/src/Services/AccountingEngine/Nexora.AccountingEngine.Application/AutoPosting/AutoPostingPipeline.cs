@@ -23,7 +23,8 @@ namespace Nexora.AccountingEngine.Application.AutoPosting;
 /// <remarks>Public on purpose: Wolverine's generated handler code cannot reference internal types.</remarks>
 public sealed class AutoPostingPipeline(
     IEventMappingResolver resolver, IPartyRepository parties, IBankAccountRepository banks, AccountingOrganizationResolver organizations, IPeriodLookup periods,
-    IPostingStore store, IPostingSettings settings, PostingRoutine routine, JournalWorkspace ws, IAutoPostingRepository repository, IIntegrationEventPublisher publisher)
+    IPostingStore store, IPostingSettings settings, PostingRoutine routine, JournalWorkspace ws, IAutoPostingRepository repository, IIntegrationEventPublisher publisher,
+    EventAllocations allocations)
 {
     /// <summary>Posts the event; <paramref name="beforeSave"/> adds changes of the caller to the same transaction (e.g. the reprocessed exception).</summary>
     public async Task<(Guid JournalId, string Number)> PostAsync(AccountingEventPayload payload, Func<Guid, Task> beforeSave, CancellationToken cancellationToken)
@@ -42,7 +43,9 @@ public sealed class AutoPostingPipeline(
         try
         {
             var journal = await DraftAsync(payload, company.BaseCurrencyCode, lines, transaction, cancellationToken);
-            var number = await routine.PostAsync(journal, transaction, config, ws, cancellationToken);
+            var requests = (payload.Allocations ?? []).Select(a => new EventAllocationInput(a.DocumentRef, a.Amount)).ToList();
+            var number = await routine.PostAsync(journal, transaction, config, ws, cancellationToken, afterOpenItems: requests.Count == 0 && !payload.SettleOwnItems ? null
+                : created => SettleAsync(payload, journal, created, requests, cancellationToken), partyItemKind: payload.PartyItemKind);
             await beforeSave(journal.Id);
             await publisher.PublishAsync(new AccountingPostingCompletedV1(payload.EventId, payload.Document.SourceDocumentId, journal.Id, number) { OrganizationId = company.Id, UserId = ws.Actor });
             await ws.UnitOfWork.SaveChangesAsync(cancellationToken);
@@ -52,6 +55,24 @@ public sealed class AutoPostingPipeline(
         catch (Exception ex) when (ex is ValidationException or ConflictException or DomainException)
         {
             throw Failure(ex);
+        }
+        catch (DataScopeDeniedException)
+        {
+            // A reprocess runs in the user's data scope: an open item to settle outside it is a posting failure, not a retry (C6, F5).
+            throw new PostingFailure(AllocationErrors.OutOfScope, "An open item this event settles lies outside your branches; ask a user with access to reprocess it.");
+        }
+    }
+
+    /// <summary>
+    /// The event's own party items settled against each other first (<see cref="AccountingEventPayload.SettleOwnItems"/>, C9), then the
+    /// allocations by document ref against what is still open.
+    /// </summary>
+    private async Task SettleAsync(AccountingEventPayload payload, Journal journal, IReadOnlyList<OpenItem> created, IReadOnlyList<EventAllocationInput> requests, CancellationToken cancellationToken)
+    {
+        var open = payload.SettleOwnItems ? await allocations.SettleOwnAsync(journal, created, cancellationToken) : created;
+        if (requests.Count > 0)
+        {
+            await allocations.ApplyAsync(journal, open, requests, payload.AllocationMode != AllocationModes.UpToOpen, cancellationToken);
         }
     }
 
@@ -63,7 +84,7 @@ public sealed class AutoPostingPipeline(
     {
         var d = payload.Document;
         if (payload.OrganizationId == Guid.Empty || d is null || d.OrganizationUnitId == Guid.Empty || string.IsNullOrWhiteSpace(d.SourceDocumentId) || string.IsNullOrWhiteSpace(d.DocumentNumber)
-            || payload.Components.Values.Any(v => v < 0) || payload.Components.Values.All(v => v == 0))
+            || payload.Components.Values.Any(v => v < 0) || payload.Components.Values.All(v => v == 0) || (payload.Lines?.Any(l => l.Amount < 0 || string.IsNullOrWhiteSpace(l.Component)) ?? false))
         {
             throw new PostingFailure(PostingReasons.PayloadInvalid, "The event lacks its organisation, document or amounts (amounts must be zero or positive, at least one positive).");
         }
@@ -100,9 +121,29 @@ public sealed class AutoPostingPipeline(
         }
 
         var party = await PartyAsync(payload, resolution, cancellationToken);
-        var bank = await BankLedgerAsync(payload, resolution, cancellationToken);
-        return resolution.Lines.Select(l => Line(payload, l, party, bank)).ToList();
+        var banks = await BankLedgersAsync(payload, resolution, cancellationToken);
+        return resolution.Lines
+            .SelectMany(l => l.AccountRole == "BankAccount"
+                ? BankShares(payload, l).Select(s => Line(payload, l with { Amount = s.Amount }, party, s.BankAccountId is { } id ? banks.GetValueOrDefault(id) : null))
+                : [Line(payload, l, party, null)])
+            .ToList();
     }
+
+    /// <summary>
+    /// The bank / cash accounts of a resolved <c>BankAccount</c> line (C9, E-C9-3): the event's lines of that component and category split by
+    /// their own <see cref="AccountingComponentLine.BankAccountId"/> (else the document's), so a split payment debits each tender's account.
+    /// </summary>
+    private static IReadOnlyList<(Guid? BankAccountId, decimal Amount)> BankShares(AccountingEventPayload payload, ResolvedEventLine line)
+    {
+        var shares = (payload.Lines ?? [])
+            .Where(l => l.Amount > 0 && l.Component == line.Component && string.Equals(Category(l.ItemCategory), Category(line.ItemCategory), StringComparison.OrdinalIgnoreCase))
+            .GroupBy(l => l.BankAccountId ?? payload.Document.BankAccountId)
+            .Select(g => (BankAccountId: g.Key, Amount: g.Sum(l => l.Amount)))
+            .ToList();
+        return shares.Count > 0 && shares.Sum(s => s.Amount) == line.Amount ? shares : [(payload.Document.BankAccountId, line.Amount)];
+    }
+
+    private static string? Category(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static JournalLineInput Line(AccountingEventPayload payload, ResolvedEventLine line, Party? party, Guid? bankLedger)
     {
@@ -119,7 +160,7 @@ public sealed class AutoPostingPipeline(
         };
         var partyLine = line.AccountRole == "PartyControl" || line.ControlKind is ControlKinds.Receivable or ControlKinds.Payable;
         var d = payload.Document;
-        return new JournalLineInput(account, d.OrganizationUnitId, line.Side == "Dr" ? line.Amount : 0, line.Side == "Cr" ? line.Amount : 0, $"{line.Component} {d.DocumentNumber}",
+        return new JournalLineInput(account, d.OrganizationUnitId, line.Side == "Dr" ? line.Amount : 0, line.Side == "Cr" ? line.Amount : 0, line.ItemCategory is null ? $"{line.Component} {d.DocumentNumber}" : $"{line.Component} {line.ItemCategory} {d.DocumentNumber}",
             partyLine ? party?.Id : null, partyLine ? d.DocumentNumber : null, partyLine ? d.DocumentDate : null, partyLine ? d.DueDate : null);
     }
 
@@ -149,15 +190,24 @@ public sealed class AutoPostingPipeline(
             : throw new PostingFailure(PostingReasons.PartyTypeMismatch, $"Party {party.Code} is a {party.PartyType}; the event needs a {expected}.");
     }
 
-    private async Task<Guid?> BankLedgerAsync(AccountingEventPayload payload, EventResolution resolution, CancellationToken cancellationToken)
+    /// <summary>Ledger account per bank / cash account the <c>BankAccount</c> lines name; each must exist and be active.</summary>
+    private async Task<IReadOnlyDictionary<Guid, Guid>> BankLedgersAsync(AccountingEventPayload payload, EventResolution resolution, CancellationToken cancellationToken)
     {
-        if (!resolution.Lines.Any(l => l.AccountRole == "BankAccount"))
+        var ids = resolution.Lines.Where(l => l.AccountRole == "BankAccount").SelectMany(l => BankShares(payload, l)).Select(s => s.BankAccountId).Distinct().ToList();
+        if (ids.Count == 0)
         {
-            return null;
+            return new Dictionary<Guid, Guid>();
         }
 
-        var account = payload.Document.BankAccountId is { } id ? (await banks.GetManyAsync(payload.OrganizationId, [id], cancellationToken)).GetValueOrDefault(id) : null;
-        return account is { Active: true } ? account.LedgerAccountId : throw new PostingFailure(PostingReasons.BankAccountUnknown, "The event's bank account is unknown or inactive.");
+        if (ids.Any(i => i is null))
+        {
+            throw new PostingFailure(PostingReasons.BankAccountUnknown, "The event names no bank account.");
+        }
+
+        var found = await banks.GetManyAsync(payload.OrganizationId, ids.Select(i => i!.Value).ToList(), cancellationToken);
+        return ids.Select(i => found.GetValueOrDefault(i!.Value)).All(a => a is { Active: true })
+            ? ids.ToDictionary(i => i!.Value, i => found[i!.Value].LedgerAccountId)
+            : throw new PostingFailure(PostingReasons.BankAccountUnknown, "A bank account of the event is unknown or inactive.");
     }
 
     /// <summary>A rule refused inside the posting (accounts, period, party, balance) as a posting failure with the matching reason.</summary>
@@ -173,6 +223,7 @@ public sealed class AutoPostingPipeline(
         var reason = code switch
         {
             PostingReasons.PeriodNotFound or PostingReasons.PeriodNotOpen or PostingReasons.JournalUnbalanced => code,
+            AllocationErrors.TargetMissing or AllocationErrors.ExceedsOpen => code,
             JournalErrors.AccountInvalid => PostingReasons.AccountInactive,
             { } c when c.StartsWith("party.", StringComparison.Ordinal) || c.StartsWith("journal.party", StringComparison.Ordinal) => c.StartsWith("journal.", StringComparison.Ordinal) ? PostingReasons.PartyUnknown : c,
             _ => PostingReasons.PayloadInvalid,

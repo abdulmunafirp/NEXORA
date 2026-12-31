@@ -38,7 +38,7 @@ function New-RrUser([string] $Company, [string] $Name, [string[]] $Permissions) 
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_RR_$($rrTag)_$Name".ToUpper(); name = "RT reference reconcile $rrTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -93,7 +93,7 @@ Invoke-TestCase 'RR-00' 'Set-up: company, standard chart, FY2026, customer, a po
     Assert-Equal 200 (Invoke-RrAs $rr.Clerk POST "$rrChartApi/apply-template" @{ templateCode = 'STANDARD-IFRS' }).Code 'chart applied'
     Assert-Equal 201 (Invoke-RrAs $rr.Clerk POST "$GatewayUrl/api/v1/accounts/years" @{ code = 'FY2026'; startDate = '2026-01-01' }).Code 'FY2026 created'
     $rr.Bank = Get-RrAccount '1112'; $rr.Capital = Get-RrAccount '3100'; $rr.Receivable = Get-RrAccount '1121'
-    $c = Invoke-RrAs $rr.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "C-$rrTag"; name = 'RT reconcile customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rr.Receivable; category = 'RETAIL' }
+    $c = New-RtParty $rr.Clerk @{ code = "C-$rrTag"; name = 'RT reconcile customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rr.Receivable; category = 'RETAIL' }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $rr.Customer = $c.Json.data.id
     $d = Invoke-RrAs $rr.Clerk POST "$GatewayUrl/api/v1/accounts/journals" ([ordered]@{ journalDate = '2026-01-10'; narration = "RT reconcile $rrTag"; lines = @(
@@ -171,7 +171,7 @@ Invoke-TestCase 'RR-03' 'A rename still in flight (its event delivered during th
 }
 
 Invoke-TestCase 'RR-04' 'A party missing in Reporting and an extra party present only in Reporting are both reported; the re-read restores the missing one; the extra one stays reported until removed (a re-read never deletes)' {
-    $s = Invoke-RrAs $rr.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "S-$rrTag"; name = 'RT reconcile second'; partyType = 'Customer'; creditDays = 10; receivableAccountId = $rr.Receivable }
+    $s = New-RtParty $rr.Clerk @{ code = "S-$rrTag"; name = 'RT reconcile second'; partyType = 'Customer'; creditDays = 10; receivableAccountId = $rr.Receivable }
     Assert-Equal 201 $s.Code "second party ($($s.Body))"
     $second = $s.Json.data.id
     Wait-Until { (Get-RrScalar "select count(*) from reporting.parties where id = '$second';") -eq '1' } 30 'second party projected'

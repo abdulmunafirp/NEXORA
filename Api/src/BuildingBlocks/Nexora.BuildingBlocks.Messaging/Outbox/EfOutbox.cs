@@ -4,6 +4,7 @@ using Nexora.BuildingBlocks.Application.Exceptions;
 using Nexora.BuildingBlocks.Infrastructure.Persistence;
 using Nexora.Contracts.IntegrationEvents;
 using Wolverine.EntityFrameworkCore;
+using Wolverine.Runtime;
 
 namespace Nexora.BuildingBlocks.Messaging.Outbox;
 
@@ -25,19 +26,48 @@ public sealed class EfOutboxUnitOfWork<TContext>(IDbContextOutbox<TContext> outb
     {
         try
         {
-            await outbox.SaveChangesAndFlushMessagesAsync(cancellationToken);
+            // AllowMultiples: every commit releases its own events. Wolverine's default (OnlyOnce) ignores the flush of a second
+            // SaveChangesAsync in the same scope, so those events stayed in the outbox until the node was recovered.
+            await outbox.SaveChangesAndFlushMessagesAsync(MultiFlushMode.AllowMultiples, cancellationToken);
         }
-        catch (DbUpdateConcurrencyException ex)
+        catch (Exception ex)
         {
-            throw new ConflictException(
-                ConcurrencyConflictCode,
-                "The record was changed by someone else. Reload it and try again.",
-                ex);
+            await DiscardUncommittedEventsAsync();
+            if (ex is DbUpdateConcurrencyException)
+            {
+                throw new ConflictException(
+                    ConcurrencyConflictCode,
+                    "The record was changed by someone else. Reload it and try again.",
+                    ex);
+            }
+
+            if (ex is DbUpdateException update && UniqueViolations.Translate(update) is { } duplicate)
+            {
+                // A concurrent request created the same unique value after this request's own duplicate check.
+                throw duplicate;
+            }
+
+            throw;
         }
-        catch (DbUpdateException ex) when (UniqueViolations.Translate(ex) is { } duplicate)
+    }
+
+    /// <summary>
+    /// The commit failed, so the events queued for it must never be sent. Wolverine keeps them as outstanding envelopes of the
+    /// scope; without this a later commit in the same scope (e.g. a run recorded as Failed after its result could not be saved)
+    /// would release them as if the failed change had happened. The scope stays enlisted in the outbox for that later commit.
+    /// </summary>
+    private async Task DiscardUncommittedEventsAsync()
+    {
+        if (outbox is not MessageContext context)
         {
-            // A concurrent request created the same unique value after this request's own duplicate check.
-            throw duplicate;
+            return;
+        }
+
+        var transaction = context.Transaction;
+        await context.ClearAllAsync();
+        if (transaction is not null)
+        {
+            context.EnlistInOutbox(transaction);
         }
     }
 }

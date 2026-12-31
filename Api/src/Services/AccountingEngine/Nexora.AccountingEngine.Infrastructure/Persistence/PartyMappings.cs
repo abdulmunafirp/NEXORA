@@ -18,6 +18,8 @@ internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
             t.HasCheckConstraint("ck_parties_credit_days", "credit_days BETWEEN 0 AND 3650");
             t.HasCheckConstraint("ck_parties_accounts",
                 "(party_type = 'Supplier' OR receivable_account_id IS NOT NULL) AND (party_type = 'Customer' OR payable_account_id IS NOT NULL)");
+            t.HasCheckConstraint("ck_parties_supplier_type",
+                "supplier_type IS NULL OR (party_type <> 'Customer' AND supplier_type IN ('Trade','BullionDealer','JobWorker','Service'))");
         });
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
@@ -30,6 +32,8 @@ internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
         builder.Property(p => p.Email).HasMaxLength(Party.EmailMaxLength);
         builder.Property(p => p.Phone).HasMaxLength(Party.PhoneMaxLength);
         builder.Property(p => p.Active).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(p => p.SupplierType).HasMaxLength(20);
+        builder.Property(p => p.SnapshotVersion).HasDefaultValue(0L);
         builder.Property(p => p.RowVersion).IsRowVersion();
         builder.HasMany(p => p.Addresses).WithOne().HasForeignKey(a => a.PartyId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(p => p.Addresses).HasField("addresses").UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -40,6 +44,27 @@ internal sealed class PartyConfiguration : IEntityTypeConfiguration<Party>
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.CreatedBy).HasMaxLength(100);
         builder.Property(p => p.ModifiedBy).HasMaxLength(100);
+    }
+}
+
+/// <summary>
+/// Party-master mode per company (Phase4_Database_Design.md §4.2). A missing row means the Engine for a company that has
+/// Phase 2B parties, the Party service otherwise; the trigger <c>party_master_modes_guard</c> keeps <c>PartyService</c> final.
+/// </summary>
+internal sealed class PartyMasterModeConfiguration : IEntityTypeConfiguration<PartyMasterMode>
+{
+    public void Configure(EntityTypeBuilder<PartyMasterMode> builder)
+    {
+        builder.ToTable("party_master_modes", t =>
+        {
+            t.HasCheckConstraint("ck_party_master_modes_mode", "mode IN ('Engine','PartyService')");
+            t.HasCheckConstraint("ck_party_master_modes_switched", "(mode = 'PartyService') = (switched_at IS NOT NULL)");
+        });
+        builder.HasKey(m => m.OrganizationId);
+        builder.Property(m => m.OrganizationId).ValueGeneratedNever();
+        builder.HasOne<AccountingOrganization>().WithMany().HasForeignKey(m => m.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(m => m.Mode).HasMaxLength(20).IsRequired();
+        builder.Ignore(m => m.IsPartyService);
     }
 }
 
@@ -109,5 +134,8 @@ internal sealed class OpenItemConfiguration : IEntityTypeConfiguration<OpenItem>
         builder.HasIndex(i => new { i.OrganizationId, i.PartyId, i.LedgerAccountId, i.Status, i.DueDate }).HasDatabaseName("ix_open_items_party");
         builder.HasIndex(i => i.OrganizationUnitId);
         builder.HasIndex(i => i.JournalId);
+        // Phase 4 C6 (Z4): allocation by document ref inside event postings looks the open item up by its reference.
+        builder.HasIndex(i => new { i.OrganizationId, i.PartyId, i.LedgerAccountId, i.DocumentRef }).HasDatabaseName("ix_open_items_document_ref")
+            .HasFilter("status IN ('Open', 'PartlyAllocated')");
     }
 }

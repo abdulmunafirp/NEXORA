@@ -7,7 +7,9 @@ export interface AuthContextValue {
   readonly session: AuthSession | null;
   /** True after the session ended without a user action (shown as "Your session has expired."). */
   readonly sessionExpired: boolean;
-  readonly login: (username: string, password: string) => Promise<void>;
+  /** True after the user signed out, until the next sign-in. */
+  readonly signedOut: boolean;
+  readonly login: (username: string, password: string, rememberMe: boolean) => Promise<void>;
   readonly logout: () => Promise<void>;
   readonly changePassword: (input: ChangePasswordInput) => Promise<void>;
   /** Switches the session's active organisation; permissions and menu reload with the new token (§1.12). */

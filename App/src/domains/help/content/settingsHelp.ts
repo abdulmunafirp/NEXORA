@@ -23,7 +23,7 @@ export const settingsHelp: ScreenHelp = {
     { title: 'Change the date format for this organisation', steps: ['Find general.date-format (search "date").', 'Click Edit organisation, choose the format (e.g. yyyy-MM-dd) and save.', 'All dates in the application and in exports follow it immediately for this organisation.'] },
     { title: 'Set a global default', steps: ['Click Edit global on the setting and save the value.', 'It applies to every organisation that has no own value.'] },
     { title: 'Undo an override', steps: ['Click Reset organisation (or Reset global).', 'The setting falls back to the next level: global value, then default.'] },
-    { title: 'Define a numbering format', steps: ['Numbering formats are set per organisation: click Edit organisation on numbering.voucher.format or numbering.journal.format.', 'Combine fixed text with the tokens {TYPE}, {FY}, {YYYY}, {MM}, {BRANCH} and exactly one {SEQ:n} (sequence with n = 3–10 digits), e.g. JV-{FY}-{SEQ:6}.'] },
+    { title: 'Define a numbering format', steps: ['Numbering formats are set per organisation: click Edit organisation on numbering.voucher.format or numbering.journal.format.', 'Combine fixed text with the tokens {TYPE}, {FY}, {FY:yy-yy} (financial year as 26-27), {YYYY}, {MM}, {BRANCH} and exactly one {SEQ:n} (sequence with n = 3–10 digits), e.g. JV-{FY}-{SEQ:6}.'] },
   ],
   workflows: [
     { title: 'Organisation set-up', description: 'After creating a company, set its date format, time zone and numbering formats if they differ from the global values.' },

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Inventory use cases: masters, inventory template, board rates (entry, derivation, approval, locks), category and rate lookups; ports to Accounting Configuration, Party and User Administration.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Inventory.Domain\Nexora.Inventory.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Application\Nexora.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.IntegrationEvents\Nexora.Contracts.IntegrationEvents.csproj" />
+  </ItemGroup>
+</Project>

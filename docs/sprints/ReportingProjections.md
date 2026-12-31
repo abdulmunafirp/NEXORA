@@ -345,7 +345,9 @@ sync worker after the reference data – and the **manual rebuild** – kind `Ma
 2. Company status `Rebuilding` (reports keep answering from the live rows). The run worker claims the run
    (`claimed_at`, conditional update – executed once) and pages `LedgerFeed.GetEntries` into `ledger_lines_shadow`
    (one commit per page). Development only: `Reporting:Testing:RebuildPauseSeconds` waits before the swap (Q4; manual
-   runs only; any other environment refuses to start when it is set).
+   runs only; any other environment refuses to start when it is set). R-C4-a (C9b): a test can hold a run in that pause
+   (`POST /api/v1/reports/projections/rebuild-runs/{id}/test-hold`, `reports.projection.rebuild`, the active company's latest
+   run only) until `test-release`, bounded by `Reporting:Testing:RebuildHoldSeconds` (300); 404 while the pause is off.
 3. **Swap**, in one transaction under the company's **exclusive** advisory lock (ledger consumers hold the shared lock,
    so none is running and none starts): (a) **Engine-verified merge** (C2 remediation 2026-11-26; replaces the 5-minute
    `posted_at` window, which could lose a row committed after its feed page was read when its posting started more than
@@ -493,7 +495,7 @@ Settings: `reports.freshness.warn-seconds` (Integer, 120, Global). Technical: `R
 `Reporting:LoadRetrySeconds` (30), `Reporting:SyncIntervalSeconds` (5), `Reporting:CallTimeoutSeconds` (10),
 `Reporting:RunPollSeconds` (2), `Reporting:ReconciliationIntervalMinutes` (30), `Reporting:ReconciliationGraceSeconds`
 (60), `Reporting:ReconciliationMaxDifferences` (500), `Reporting:RunRetentionDays` (90),
-`Reporting:FreshnessProbeSeconds` (30), `Reporting:Testing:RebuildPauseSeconds` (0, Development only),
+`Reporting:FreshnessProbeSeconds` (30), `Reporting:Testing:RebuildPauseSeconds` (0, Development only), `Reporting:Testing:RebuildHoldSeconds` (300, limit of a test hold),
 `Reporting:Testing:SyncPauseSeconds` (0, Development only – C2 follow-up X13); Engine
 `LedgerFeed:ChunkSize` (500) and `LedgerFeed:MaxPageSize` (5000); gRPC addresses of the Engine,
 Accounting Configuration and User Administration, `ServiceClient` id / secret (secret only in user secrets).

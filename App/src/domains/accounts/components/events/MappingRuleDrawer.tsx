@@ -4,7 +4,7 @@ import { applyFieldErrors } from '@/shared/errors/errorDetails';
 import { useAction } from '@/shared/hooks/useAction';
 import { useDrawerSize } from '@/shared/layout/useViewport';
 import type { EventMappingForm } from '../../hooks/useEventMappingData';
-import { MappingLimits, ROLE_LABEL, type EventDefinition, type MappingRule, type MappingRuleRequest, type MappingSide } from '../../models/eventModels';
+import { ITEM_CATEGORY_DIMENSION, MappingLimits, ROLE_LABEL, type EventDefinition, type MappingRule, type MappingRuleRequest, type MappingSide } from '../../models/eventModels';
 import { eventService } from '../../services/eventService';
 
 interface MappingRuleDrawerProps {
@@ -22,7 +22,7 @@ type Values = Omit<MappingRuleRequest, 'eventCode'>;
 function initialValues(definition: EventDefinition, rule: MappingRule | null): Values {
   if (rule) return { ...rule };
   const first = definition.components[0];
-  return { component: first?.code ?? '', side: first?.sides[0] ?? 'Dr', accountSource: 'Fixed', ledgerAccountId: null, accountRole: null, branchId: null, partyCategory: null, paymentMethod: null };
+  return { component: first?.code ?? '', side: first?.sides[0] ?? 'Dr', accountSource: 'Fixed', ledgerAccountId: null, accountRole: null, branchId: null, partyCategory: null, paymentMethod: null, itemCategory: null };
 }
 
 const clean = (value: string | null | undefined) => (value && value.trim() ? value.trim() : null);
@@ -46,6 +46,11 @@ function RuleFields({ definition, form }: { readonly definition: EventDefinition
       <Space wrap>
         <Form.Item name="partyCategory" label="Only for party category"><Input maxLength={MappingLimits.dimension} allowClear /></Form.Item>
         <Form.Item name="paymentMethod" label="Only for payment method"><Input maxLength={MappingLimits.dimension} allowClear /></Form.Item>
+        {definition.dimensions.includes(ITEM_CATEGORY_DIMENSION) && (
+          <Form.Item name="itemCategory" label="Only for item category" tooltip="Item category code of Inventory; the rule applies to the event's lines of that category.">
+            <Input maxLength={MappingLimits.dimension} allowClear />
+          </Form.Item>
+        )}
       </Space>
     </>
   );
@@ -59,7 +64,7 @@ export function MappingRuleDrawer({ definition, rule, form, canConfigure, onClos
   useEffect(() => antForm.setFieldsValue(initialValues(definition, rule)), [antForm, definition, rule]);
   const save = (v: Values) => {
     const request: MappingRuleRequest = { ...v, eventCode: definition.code, ledgerAccountId: v.accountSource === 'Fixed' ? v.ledgerAccountId : null, accountRole: v.accountSource === 'Role' ? v.accountRole : null,
-      branchId: v.branchId ?? null, partyCategory: clean(v.partyCategory), paymentMethod: clean(v.paymentMethod) };
+      branchId: v.branchId ?? null, partyCategory: clean(v.partyCategory), paymentMethod: clean(v.paymentMethod), itemCategory: clean(v.itemCategory) };
     void run(() => (rule ? eventService.update(rule.id, request, rule.rowVersion) : eventService.create(request)), { success: 'Mapping rule saved.', onError: (e) => applyFieldErrors(antForm, e) })
       .then((r) => r && onSaved());
   };

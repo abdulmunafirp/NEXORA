@@ -41,7 +41,7 @@ function New-PcUser([string] $Name, [string[]] $Permissions) {
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_PC_$($pcTag)_$Name".ToUpper(); name = "RT control accounts $pcTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $pc.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -104,9 +104,11 @@ Write-Host "`n[PC] Party control accounts and automatic voucher control-account 
 
 Invoke-TestCase 'PC-00' 'Set-up: company, chart, FY2026, second receivable and payable control accounts, bank account; a clerk' {
     Assert-True ([bool]$pc.Company) "company created ($($pcCreated.Body))"
-    $setup = New-PcUser 'setup' @('accounts.coa.apply-template', 'accounts.coa.view', 'accounts.year.view', 'accounts.year.create')
+    $setup = New-PcUser 'setup' @('accounts.coa.apply-template', 'accounts.coa.view', 'accounts.year.view', 'accounts.year.create', 'accounts.party.migrate')
     Assert-Equal 200 (Invoke-PcAs $setup POST "$GatewayUrl/api/v1/accounts/chart/apply-template" @{ templateCode = 'STANDARD-IFRS' }).Code 'chart applied'
     Assert-Equal 201 (Invoke-PcAs $setup POST "$GatewayUrl/api/v1/accounts/years" @{ code = 'FY2026'; startDate = '2026-01-01' }).Code 'FY2026 created'
+    # Phase 4 C1: a new company starts in Party service mode; this suite covers the 2B endpoints of an unmigrated company.
+    Set-RtEngineOwnedParties $setup
     $pc.Clerk = New-PcUser 'clerk' $pcPermissions
     $pc.AR1 = Get-PcAccount '1121'
     $pc.AP1 = Get-PcAccount '2111'

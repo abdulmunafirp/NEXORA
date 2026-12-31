@@ -41,7 +41,7 @@ function New-RgUser([string] $Company, [string] $Name, [string[]] $Permissions) 
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_RG_$($rgTag)_$Name".ToUpper(); name = "RT registers $rgTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -176,7 +176,7 @@ Invoke-TestCase 'RG-00' 'Set-up: company (B1 / B2, IFRS chart, FY2026), customer
     foreach ($a in @(@('Cash', '1111'), @('Bank', '1112'), @('Receivable', '1121'), @('Payable', '2111'), @('Capital', '3100'), @('Sales', '4100'), @('Rent', '6200'))) { $rg[$a[0]] = Get-RgAccount $a[1] }
     $party = { param($Code, $Name, $Type, $Category) $b = [ordered]@{ code = "$Code-$rgTag"; name = $Name; partyType = $Type; creditDays = 30; category = $Category }
         if ($Type -in 'Customer', 'Both') { $b.receivableAccountId = $rg.Receivable }; if ($Type -in 'Supplier', 'Both') { $b.payableAccountId = $rg.Payable }
-        $r = Invoke-RgAs $rg.Clerk POST "$rgAcc/parties" $b; Assert-Equal 201 $r.Code "party $Code ($($r.Body))"; $r.Json.data.id }
+        $r = New-RtParty $rg.Clerk $b; Assert-Equal 201 $r.Code "party $Code ($($r.Body))"; $r.Json.data.id }
     $rg.C1 = & $party 'C1' 'RT retail customer' 'Customer' 'Retail'
     $rg.C2 = & $party 'C2' 'RT wholesale customer' 'Customer' 'Wholesale'
     $rg.S1 = & $party 'S1' 'RT supplier' 'Supplier' $null

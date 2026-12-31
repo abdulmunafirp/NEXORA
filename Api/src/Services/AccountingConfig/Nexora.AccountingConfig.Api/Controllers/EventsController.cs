@@ -14,6 +14,9 @@ public sealed record UpdateMappingRequest(MappingRuleInput Rule, uint RowVersion
 /// <summary>Body of mapping deactivate / reactivate.</summary>
 public sealed record MappingStatusRequest(uint RowVersion);
 
+/// <summary>Body of <c>POST /events/mapping-sets/{code}/apply</c>: the template version (latest when omitted).</summary>
+public sealed record ApplyMappingSetRequest(int? Version);
+
 /// <summary>
 /// Accounting events (AccountingEventMapping.md §1.1–§1.3): the platform catalogue with the company's completeness, the
 /// company's mapping rules and a simulation that writes nothing.
@@ -65,4 +68,22 @@ public sealed class EventsController(IMessageBus bus) : ApiControllerBase
     [HasPermission(AccountingConfigPermissions.EventSimulate)]
     public async Task<ActionResult<ApiResponse<ResolutionResult>>> Simulate([FromBody] SimulateEvent request, CancellationToken cancellationToken) =>
         OkResponse(await bus.InvokeAsync<ResolutionResult>(request, cancellationToken));
+
+    /// <summary>The seeded mapping sets, the company's chart standard and the sets applied to the company (OperationalAccountingEvents.md §2).</summary>
+    [HttpGet("mapping-sets")]
+    [HasPermission(AccountingConfigPermissions.EventView)]
+    public async Task<ActionResult<ApiResponse<MappingSetsDto>>> ListSets(CancellationToken cancellationToken) =>
+        OkResponse(await bus.InvokeAsync<MappingSetsDto>(new ListMappingSets(), cancellationToken));
+
+    /// <summary>What applying a mapping set would create, use, add, keep or refuse; nothing is written (MS-R8).</summary>
+    [HttpGet("mapping-sets/{code}/preview")]
+    [HasPermission(AccountingConfigPermissions.EventView)]
+    public async Task<ActionResult<ApiResponse<MappingSetPlanDto>>> PreviewSet(string code, [FromQuery] int? version, CancellationToken cancellationToken) =>
+        OkResponse(await bus.InvokeAsync<MappingSetPlanDto>(new PreviewMappingSet(code, version), cancellationToken));
+
+    /// <summary>Applies a mapping set atomically: missing accounts and company-wide rules; 409 on any conflict (MS-R4..R6).</summary>
+    [HttpPost("mapping-sets/{code}/apply")]
+    [HasPermission(AccountingConfigPermissions.EventApplyTemplate)]
+    public async Task<ActionResult<ApiResponse<ApplyMappingSetResultDto>>> ApplySet(string code, [FromBody] ApplyMappingSetRequest? request, CancellationToken cancellationToken) =>
+        OkResponse(await bus.InvokeAsync<ApplyMappingSetResultDto>(new ApplyMappingSet(code, request?.Version), cancellationToken));
 }

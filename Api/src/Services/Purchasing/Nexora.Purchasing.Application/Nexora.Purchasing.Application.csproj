@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Purchasing use cases: supplier bills (drafts, preview, tax, approval, posting, answers of the Engine and Inventory, attachments); ports to Party, Accounting Configuration, Inventory and User Administration.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Purchasing.Domain\Nexora.Purchasing.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Application\Nexora.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.IntegrationEvents\Nexora.Contracts.IntegrationEvents.csproj" />
+  </ItemGroup>
+</Project>

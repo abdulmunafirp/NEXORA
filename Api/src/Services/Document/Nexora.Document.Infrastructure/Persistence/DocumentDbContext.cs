@@ -55,6 +55,7 @@ internal sealed class StoredDocumentMapping : IEntityTypeConfiguration<StoredDoc
         builder.Property(d => d.ContentType).HasMaxLength(StoredDocument.ContentTypeMaxLength).IsRequired();
         builder.Property(d => d.Sha256).HasMaxLength(64).IsFixedLength().IsRequired();
         builder.Property(d => d.StorageKey).HasMaxLength(200).IsRequired();
+        builder.Property(d => d.ThumbnailKey).HasMaxLength(210);
         builder.Property(d => d.ScanStatus).HasMaxLength(12).IsRequired();
         builder.Property(d => d.UploadedBy).HasMaxLength(100).IsRequired();
         builder.Property(d => d.RemovedBy).HasMaxLength(100);
@@ -86,6 +87,10 @@ public sealed class DocumentRepository(DocumentDbContext context) : IDocumentRep
 
     public async Task<IReadOnlyList<StoredDocument>> ListActiveAsync(string ownerType, Guid ownerId, CancellationToken cancellationToken) =>
         await context.Documents.AsNoTracking().Where(d => d.OwnerType == ownerType && d.OwnerId == ownerId && d.RemovedAt == null)
+            .OrderByDescending(d => d.UploadedAt).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StoredDocument>> ListActiveAsync(string ownerType, IReadOnlyCollection<Guid> ownerIds, CancellationToken cancellationToken) =>
+        await context.Documents.AsNoTracking().Where(d => d.OwnerType == ownerType && ownerIds.Contains(d.OwnerId) && d.RemovedAt == null)
             .OrderByDescending(d => d.UploadedAt).ToListAsync(cancellationToken);
 
     public Task<int> CountActiveAsync(string ownerType, Guid ownerId, CancellationToken cancellationToken) =>

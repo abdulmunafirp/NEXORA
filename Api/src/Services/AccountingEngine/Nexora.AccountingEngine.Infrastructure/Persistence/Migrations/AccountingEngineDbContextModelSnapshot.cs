@@ -19,7 +19,7 @@ namespace Nexora.AccountingEngine.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("engine")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63)
                 .HasAnnotation("WolverineEnabled", "true");
 
@@ -1439,6 +1439,10 @@ namespace Nexora.AccountingEngine.Infrastructure.Persistence.Migrations
                     b.HasIndex("PartyId")
                         .HasDatabaseName("ix_open_items_party_id");
 
+                    b.HasIndex("OrganizationId", "PartyId", "LedgerAccountId", "DocumentRef")
+                        .HasDatabaseName("ix_open_items_document_ref")
+                        .HasFilter("status IN ('Open', 'PartlyAllocated')");
+
                     b.HasIndex("OrganizationId", "PartyId", "LedgerAccountId", "Status", "DueDate")
                         .HasDatabaseName("ix_open_items_party");
 
@@ -1543,6 +1547,17 @@ namespace Nexora.AccountingEngine.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<long>("SnapshotVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("snapshot_version");
+
+                    b.Property<string>("SupplierType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("supplier_type");
+
                     b.Property<string>("TaxId")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -1562,6 +1577,8 @@ namespace Nexora.AccountingEngine.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_parties_accounts", "(party_type = 'Supplier' OR receivable_account_id IS NOT NULL) AND (party_type = 'Customer' OR payable_account_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_parties_credit_days", "credit_days BETWEEN 0 AND 3650");
+
+                            t.HasCheckConstraint("ck_parties_supplier_type", "supplier_type IS NULL OR (party_type <> 'Customer' AND supplier_type IN ('Trade','BullionDealer','JobWorker','Service'))");
 
                             t.HasCheckConstraint("ck_parties_type", "party_type IN ('Customer','Supplier','Both')");
                         });
@@ -1641,6 +1658,33 @@ namespace Nexora.AccountingEngine.Infrastructure.Persistence.Migrations
                     b.ToTable("party_control_accounts", "engine", t =>
                         {
                             t.HasCheckConstraint("ck_party_control_accounts_kind", "control_kind IN ('Receivable','Payable')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.AccountingEngine.Domain.Parties.PartyMasterMode", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<DateTimeOffset?>("SwitchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("switched_at");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("pk_party_master_modes");
+
+                    b.ToTable("party_master_modes", "engine", t =>
+                        {
+                            t.HasCheckConstraint("ck_party_master_modes_mode", "mode IN ('Engine','PartyService')");
+
+                            t.HasCheckConstraint("ck_party_master_modes_switched", "(mode = 'PartyService') = (switched_at IS NOT NULL)");
                         });
                 });
 
@@ -2365,6 +2409,16 @@ namespace Nexora.AccountingEngine.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_party_control_accounts_parties_party_id");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingEngine.Domain.Parties.PartyMasterMode", b =>
+                {
+                    b.HasOne("Nexora.AccountingEngine.Domain.Organizations.AccountingOrganization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_party_master_modes_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Nexora.AccountingEngine.Domain.Parties.VoucherAllocation", b =>

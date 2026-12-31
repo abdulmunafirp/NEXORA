@@ -52,6 +52,11 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
 
     public DbSet<ReconciliationDifference> ReconciliationDifferences => Set<ReconciliationDifference>();
 
+    /// <summary>C11b operational reconciliation (Phase4_Database_Design.md §25).</summary>
+    public DbSet<OperationalReconciliationRun> OperationalRuns => Set<OperationalReconciliationRun>();
+
+    public DbSet<OperationalReconciliationDifference> OperationalDifferences => Set<OperationalReconciliationDifference>();
+
     /// <summary>C3 statement layouts (standard templates and company copies).</summary>
     public DbSet<Domain.Layouts.StatementLayout> StatementLayouts => Set<Domain.Layouts.StatementLayout>();
 

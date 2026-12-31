@@ -30,6 +30,8 @@ export interface AuthSession {
 /** Forced change (username, unauthenticated) or voluntary change (no username, bearer token). */
 export interface ChangePasswordInput {
   readonly username?: string;
+  /** Forced change only: keep the sign-in that follows, as ticked on the login page. */
+  readonly rememberMe?: boolean;
   readonly currentPassword: string;
   readonly newPassword: string;
   readonly confirmPassword: string;

@@ -41,6 +41,9 @@ public sealed class AccountingEngineDbContext(DbContextOptions<AccountingEngineD
 
     public DbSet<Party> Parties => Set<Party>();
 
+    /// <summary>Party-master mode per company (Phase 4 C1).</summary>
+    public DbSet<PartyMasterMode> PartyMasterModes => Set<PartyMasterMode>();
+
     public DbSet<OpenItem> OpenItems => Set<OpenItem>();
 
     public DbSet<Domain.Banking.BankAccount> BankAccounts => Set<Domain.Banking.BankAccount>();

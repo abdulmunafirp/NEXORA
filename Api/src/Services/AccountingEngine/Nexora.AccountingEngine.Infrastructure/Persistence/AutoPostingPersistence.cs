@@ -125,11 +125,11 @@ public sealed class GrpcEventMappingResolver(IHttpContextAccessor accessor, IOpt
             OrganizationId = payload.OrganizationId.ToString(), EventCode = payload.EventCode, BranchId = payload.Document.OrganizationUnitId.ToString(),
             PartyCategory = string.Empty, PaymentMethod = payload.Document.PaymentMethod ?? string.Empty,
         };
-        request.Components.AddRange(payload.Components.Select(c => new EventAmount { Code = c.Key, Amount = c.Value.ToString(CultureInfo.InvariantCulture) }));
+        request.Components.AddRange(payload.Amounts().Select(c => new EventAmount { Code = c.Component, Amount = c.Amount.ToString(CultureInfo.InvariantCulture), ItemCategory = c.ItemCategory ?? string.Empty }));
         var reply = await CallAsync<MappingResolver.MappingResolverClient, ResolveReply>("The accounting event mapping", (c, h, d) => c.ResolveAsync(request, h, d, cancellationToken).ResponseAsync);
         var lines = reply.Lines.Select(l => new ResolvedEventLine(l.Component, l.Side, decimal.Parse(l.Amount, CultureInfo.InvariantCulture), l.AccountSource,
             Guid.TryParse(l.LedgerAccountId, out var account) ? account : null, string.IsNullOrEmpty(l.AccountRole) ? null : l.AccountRole, l.AccountActive, l.AccountPostingAllowed,
-            string.IsNullOrEmpty(l.ControlKind) ? null : l.ControlKind)).ToList();
+            string.IsNullOrEmpty(l.ControlKind) ? null : l.ControlKind, string.IsNullOrEmpty(l.ItemCategory) ? null : l.ItemCategory)).ToList();
         return new EventResolution(reply.EventKnown, lines, string.IsNullOrEmpty(reply.Problem) ? null : reply.Problem, string.IsNullOrEmpty(reply.Message) ? null : reply.Message);
     }
 }

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Party service host: customers, suppliers and karigars REST API, PartyLookup gRPC, Phase 2B party migration (Phase 4 C1).</Description>
+    <UserSecretsId>nexora-party-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Party.Infrastructure\Nexora.Party.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.Protos\Nexora.Contracts.Protos.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,10 +1,10 @@
 /**
  * Numbering formats (ConfigurationSettings.md §1.1), the same rules as the Configuration service's NumberingFormat:
- * tokens {TYPE} {FY} {YYYY} {MM} {BRANCH} and exactly one {SEQ:n} (n = 3–10); literals only letters, digits, '-', '/'
+ * tokens {TYPE} {FY} {FY:yy-yy} {YYYY} {MM} {BRANCH} and exactly one {SEQ:n} (n = 3–10); literals only letters, digits, '-', '/'
  * and '_'. The server checks again; this gives the user immediate feedback and the live preview.
  */
 export const NUMBERING_FORMAT_MAX_LENGTH = 100;
-const TOKENS = new Set(['TYPE', 'FY', 'YYYY', 'MM', 'BRANCH']);
+const TOKENS = new Set(['TYPE', 'FY', 'FY:yy-yy', 'YYYY', 'MM', 'BRANCH']);
 const LITERAL = /^[A-Za-z0-9/_-]+$/;
 const SEQUENCE = /^SEQ:([0-9]{1,2})$/;
 
@@ -54,9 +54,9 @@ export function checkNumberingFormat(format: string): string | null {
   return sequences === 1 ? null : 'exactly one {SEQ:n} token is required';
 }
 
-const EXAMPLE = { TYPE: 'JV', FY: '2026', YYYY: '2026', MM: '01', BRANCH: 'HQ' } as const;
+const EXAMPLE = { TYPE: 'JV', FY: '2026', 'FY:yy-yy': '26-27', YYYY: '2026', MM: '01', BRANCH: 'HQ' } as const;
 
-/** An example number for a valid format (same example values as the server: JV, 2026, 01, HQ, sequence 1). */
+/** An example number for a valid format (same example values as the server: JV, 2026, 26-27, 01, HQ, sequence 1). */
 export function previewNumberingFormat(format: string): string {
   return split(format).map((part) => {
     if (part.token === null) return part.text;

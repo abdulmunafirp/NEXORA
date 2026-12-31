@@ -1,0 +1,21 @@
+{
+  "description": "GST template for a jewellery business in India (TaxConfiguration.md 1.3 and 1.4). DATA TO BE CONFIRMED BY THE CLIENT'S ACCOUNTANT before use. Copied into a company only through POST /api/v1/accounts/tax/codes/apply-template; existing codes are never changed. effectiveFrom 2017-07-01 is the start of GST.",
+  "codes": [
+    { "code": "GST3", "name": "GST 3 %", "kind": "Goods", "treatment": "Taxable", "effectiveFrom": "2017-07-01", "ratePercent": 3 },
+    { "code": "GST5", "name": "GST 5 %", "kind": "Service", "treatment": "Taxable", "effectiveFrom": "2017-07-01", "ratePercent": 5 },
+    { "code": "GST0_25", "name": "GST 0.25 %", "kind": "Goods", "treatment": "Taxable", "effectiveFrom": "2017-07-01", "ratePercent": 0.25 },
+    { "code": "GST18", "name": "GST 18 %", "kind": "Service", "treatment": "Taxable", "effectiveFrom": "2017-07-01", "ratePercent": 18 },
+    { "code": "GST12", "name": "GST 12 %", "kind": "Goods", "treatment": "Taxable", "effectiveFrom": "2017-07-01", "ratePercent": 12 },
+    { "code": "EXEMPT", "name": "Exempt", "kind": "Goods", "treatment": "Exempt", "effectiveFrom": "2017-07-01", "ratePercent": 0 },
+    { "code": "NIL", "name": "Nil rated", "kind": "Goods", "treatment": "NilRated", "effectiveFrom": "2017-07-01", "ratePercent": 0 }
+  ],
+  "hsnCodes": [
+    { "code": "7113", "kind": "HSN", "description": "Articles of jewellery and parts thereof, of precious metal", "taxCode": "GST3" },
+    { "code": "7108", "kind": "HSN", "description": "Gold, unwrought or in semi-manufactured forms, or in powder form", "taxCode": "GST3" },
+    { "code": "7106", "kind": "HSN", "description": "Silver, unwrought or in semi-manufactured forms, or in powder form", "taxCode": "GST3" },
+    { "code": "7102", "kind": "HSN", "description": "Diamonds, whether or not worked, but not mounted or set", "taxCode": "GST0_25" },
+    { "code": "7103", "kind": "HSN", "description": "Precious and semi-precious stones, not strung, mounted or set", "taxCode": "GST0_25" },
+    { "code": "998892", "kind": "SAC", "description": "Job work - jewellery manufacturing services", "taxCode": "GST5" },
+    { "code": "998729", "kind": "SAC", "description": "Repair services of other goods", "taxCode": "GST18" }
+  ]
+}

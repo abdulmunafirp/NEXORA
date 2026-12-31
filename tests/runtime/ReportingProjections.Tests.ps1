@@ -51,7 +51,7 @@ function New-RpUser([string] $Name, [string[]] $Permissions) {
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_RP_$($rpTag)_$Name".ToUpper(); name = "RT reporting $rpTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $rp.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -146,7 +146,7 @@ Invoke-TestCase 'RP-00' 'Set-up: company with branch, standard chart, FY2026, cu
     $rp.Clerk = New-RpUser 'clerk' $rpClerkPermissions
     $rp.Viewer = New-RpUser 'viewer' @('reports.projection.view')
     $rp.Other = New-RpUser 'other' @('accounts.journal.view')
-    $c = Invoke-RpAs $rp.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "C-$rpTag"; name = 'RT reporting customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rp.Receivable; category = 'RETAIL' }
+    $c = New-RtParty $rp.Clerk @{ code = "C-$rpTag"; name = 'RT reporting customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rp.Receivable; category = 'RETAIL' }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $rp.Customer = $c.Json.data.id
 }
@@ -155,7 +155,7 @@ Invoke-TestCase 'RP-01' 'Service and catalogues: Reporting ready with its schema
     Assert-Equal 200 (Invoke-Api GET "$ReportingUrl/health/ready" -NoAuth).Code 'Reporting ready'
     Assert-Equal '9' (Get-RpScalar "select count(*) from information_schema.tables where table_schema = 'reporting' and table_name in ('reporting_companies','organizations','statement_classifications','account_groups','accounts','financial_years','financial_periods','parties','processed_integration_events');") 'reporting tables'
     Assert-Equal '11|5|6' (Get-RpScalar "select count(*)||'|'||count(*) filter (where statement = 'BS')||'|'||count(*) filter (where statement = 'PL') from reporting.statement_classifications;") 'classifications BS (5) / PL (6)'
-    Wait-Until { (Get-SqlScalar "select string_agg(key, ',' order by key) from useradmin.permissions where owner_service = 'nexora-reporting' and active;" 'nexora_useradmin') -eq 'reports.dashboard.view,reports.layout.configure,reports.layout.view,reports.ledger.export,reports.ledger.print,reports.ledger.view,reports.payables.export,reports.payables.print,reports.payables.view,reports.projection.rebuild,reports.projection.view,reports.receivables.export,reports.receivables.print,reports.receivables.view,reports.registers.export,reports.registers.print,reports.registers.view,reports.statements.export,reports.statements.print,reports.statements.view' } 60 'reporting permissions registered (C3 E1: + statements, ledger, layout keys; C5 E-C5-4: + registers, receivables, payables; C6 E-C6-3: + export / print per family; C11 E-C11-3: + reports.dashboard.view)'
+    Wait-Until { (Get-SqlScalar "select string_agg(key, ',' order by key) from useradmin.permissions where owner_service = 'nexora-reporting' and active;" 'nexora_useradmin') -eq 'reports.dashboard.view,reports.gst.export,reports.gst.print,reports.gst.view,reports.layout.configure,reports.layout.view,reports.ledger.export,reports.ledger.print,reports.ledger.view,reports.payables.export,reports.payables.print,reports.payables.view,reports.projection.rebuild,reports.projection.view,reports.purchases.export,reports.purchases.print,reports.purchases.view,reports.receivables.export,reports.receivables.print,reports.receivables.view,reports.reconciliation.run,reports.reconciliation.view,reports.registers.export,reports.registers.print,reports.registers.view,reports.sales.export,reports.sales.print,reports.sales.view,reports.statements.export,reports.statements.print,reports.statements.view,reports.stock.export,reports.stock.print,reports.stock.view' } 60 'reporting permissions registered (C3 E1: + statements, ledger, layout keys; C5 E-C5-4: + registers, receivables, payables; C6 E-C6-3: + export / print per family; C11 E-C11-3: + reports.dashboard.view; Phase 4 C11b E-C11-7: + reports.reconciliation.view / run; Phase 4 C12a E-C12-8: + reports.sales / purchases / gst view, export, print; Phase 4 C12b E-C12-8: + reports.stock view, export, print)'
     Wait-Until { (Get-SqlScalar "select string_agg(key, ',' order by key) from config.setting_definitions where owner_service = 'nexora-reporting' and active;" 'nexora_config') -eq 'reports.ageing.basis,reports.ageing.buckets,reports.freshness.warn-seconds,reports.pdf.max-rows,reports.statement.standard' } 60 'reporting settings registered (C3: + reports.statement.standard; C5: + ageing basis and buckets; C6 E-C6-3: + reports.pdf.max-rows)'
     Assert-Equal '1' (Get-SqlScalar "select count(*) from useradmin.permissions where key = 'accounts.ledger.feed' and owner_service = 'nexora-engine' and active;" 'nexora_useradmin') 'accounts.ledger.feed registered'
     Assert-Equal 'integer|1' (Get-RpEngineScalar "select data_type||'|'||column_default from information_schema.columns where table_schema = 'engine' and table_name = 'open_items' and column_name = 'change_version';") 'change_version column'
@@ -204,13 +204,11 @@ Invoke-TestCase 'RP-04' 'Events: an account update the event does not carry (cas
     $cash = (Invoke-RpAs $rp.Clerk GET "$GatewayUrl/api/v1/accounts/chart/accounts/$($rp.Cash)").Json.data
     Assert-Equal 200 (Invoke-RpAs $rp.Clerk POST "$GatewayUrl/api/v1/accounts/chart/accounts/$($rp.Cash)/deactivate" @{ rowVersion = $cash.rowVersion }).Code 'deactivate 1111'
     Wait-Until { (Get-RpScalar "select active from reporting.accounts where id = '$($rp.Cash)';") -eq 'f' } 30 'deactivation applied'
-    $s = Invoke-RpAs $rp.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "S-$rpTag"; name = 'RT reporting supplier'; partyType = 'Customer'; creditDays = 10; receivableAccountId = $rp.Receivable }
+    $s = New-RtParty $rp.Clerk @{ code = "S-$rpTag"; name = 'RT reporting supplier'; partyType = 'Customer'; creditDays = 10; receivableAccountId = $rp.Receivable }
     Assert-Equal 201 $s.Code "second party ($($s.Body))"
     $rp.Second = $s.Json.data.id
     Wait-Until { (Get-RpScalar "select code||'|'||party_type from reporting.parties where id = '$($rp.Second)';") -eq "S-$rpTag|Customer" } 30 'party created'
-    $p = (Invoke-RpAs $rp.Clerk GET "$GatewayUrl/api/v1/accounts/parties/$($rp.Second)").Json.data
-    $body = @{ party = @{ code = $p.code; name = 'RT reporting party renamed'; partyType = 'Customer'; creditDays = 10; receivableAccountId = $rp.Receivable; category = 'WHOLESALE' }; rowVersion = $p.rowVersion }
-    Assert-Equal 200 (Invoke-RpAs $rp.Clerk PUT "$GatewayUrl/api/v1/accounts/parties/$($rp.Second)" $body).Code 'party update'
+    Assert-Equal 200 (Set-RtParty $rp.Clerk $rp.Second @{ name = 'RT reporting party renamed'; category = 'WHOLESALE' }).Code 'party update (Party service)'
     Wait-Until { (Get-RpScalar "select name||'|'||category from reporting.parties where id = '$($rp.Second)';") -eq 'RT reporting party renamed|WHOLESALE' } 60 'name from the event, category re-read'
     Wait-Until { (Get-RpScalar "select (chart_sync_requested_at is null and calendar_sync_requested_at is null and party_sync_requested_at is null)::text from reporting.reporting_companies where organization_id = '$($rp.Company)';") -eq 'true' } 60 'no sync request pending'
 }
@@ -220,9 +218,7 @@ Invoke-TestCase 'RP-05' 'Idempotent, order-safe consumers: the same PartyUpdated
     Invoke-Mq PUT "/exchanges/nexora/$(ConvertTo-UriPart $rpPartyUpdatedExchange)" @{ type = 'fanout'; durable = $true; auto_delete = $false } | Out-Null
     New-CaptureQueue $capture $rpPartyUpdatedExchange
     try {
-        $p = (Invoke-RpAs $rp.Clerk GET "$GatewayUrl/api/v1/accounts/parties/$($rp.Second)").Json.data
-        $body = @{ party = @{ code = $p.code; name = 'RT reporting v3'; partyType = 'Customer'; creditDays = 10; receivableAccountId = $rp.Receivable; category = 'WHOLESALE' }; rowVersion = $p.rowVersion }
-        Assert-Equal 200 (Invoke-RpAs $rp.Clerk PUT "$GatewayUrl/api/v1/accounts/parties/$($rp.Second)" $body).Code 'party renamed v3'
+        Assert-Equal 200 (Set-RtParty $rp.Clerk $rp.Second @{ name = 'RT reporting v3' }).Code 'party renamed v3 (Party service)'
         Wait-Until { (Get-RpScalar "select name from reporting.parties where id = '$($rp.Second)';") -eq 'RT reporting v3' } 30 'v3 applied'
         Wait-Until { $script:RpCaptured = @(Get-CapturedMessages $capture | Where-Object { $_.Text -like "*$($rp.Second)*" }); $script:RpCaptured.Count -ge 1 } 20 'captured PartyUpdatedV1'
         $template = $script:RpCaptured[0]
@@ -315,7 +311,8 @@ Invoke-TestCase 'RP-07' 'Ledger feed (gRPC): Reporting service identity pages co
     $token = Get-RpServiceToken 'nexora-reporting' 'ReportingServiceClientSecret'
     $payload = $token.Split('.')[1].Replace('-', '+').Replace('_', '/'); while ($payload.Length % 4) { $payload += '=' }
     $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
-    Assert-Equal 'nexora-reporting|True|False' "$($claims.client_id)|$(@($claims.nexora_perm) -contains 'accounts.ledger.feed')|$(@($claims.nexora_perm) -contains 'accounts.event.resolve')" 'reporting client claims'
+    # Phase 4 C11b (E-C11-8, E-C11-11): the Reporting client now holds accounts.event.resolve (MappingResolver.ListTargets of the operational reconciliation).
+    Assert-Equal 'nexora-reporting|True|True' "$($claims.client_id)|$(@($claims.nexora_perm) -contains 'accounts.ledger.feed')|$(@($claims.nexora_perm) -contains 'accounts.event.resolve')" 'reporting client claims'
     $gl = Get-RpEngineScalar "select count(*)||'|'||sum(base_debit)::numeric(19,2)||'|'||sum(base_credit)::numeric(19,2) from engine.gl_entries where organization_id = '$($rp.Company)';"
     $glParts = $gl.Split('|')
     $pages = [Math]::Max(1, [Math]::Ceiling([int]$glParts[0] / 97))   # the server reads limit + 1 rows to know whether more follow

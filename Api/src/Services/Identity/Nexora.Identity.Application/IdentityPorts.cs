@@ -21,6 +21,12 @@ public sealed class IdentityOptions
 
     public int SessionAbsoluteHours { get; set; } = 10;
 
+    /// <summary>"Remember me" sign-in: how long the session may stay unused.</summary>
+    public int RememberedSessionIdleHours { get; set; } = 72;
+
+    /// <summary>"Remember me" sign-in: how long after the login the session ends at the latest.</summary>
+    public int RememberedSessionAbsoluteDays { get; set; } = 14;
+
     /// <summary>How many previous passwords may not be reused.</summary>
     public int PasswordHistoryCount { get; set; } = 5;
 
@@ -44,6 +50,10 @@ public sealed class IdentityOptions
     public TimeSpan SessionIdleLifetime => TimeSpan.FromMinutes(SessionIdleMinutes);
 
     public TimeSpan SessionAbsoluteLifetime => TimeSpan.FromHours(SessionAbsoluteHours);
+
+    public TimeSpan RememberedSessionIdleLifetime => TimeSpan.FromHours(RememberedSessionIdleHours);
+
+    public TimeSpan RememberedSessionAbsoluteLifetime => TimeSpan.FromDays(RememberedSessionAbsoluteDays);
 }
 
 /// <summary>

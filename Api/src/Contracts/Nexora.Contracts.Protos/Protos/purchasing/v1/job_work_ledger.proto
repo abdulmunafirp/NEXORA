@@ -1,0 +1,42 @@
+// Purchasing contract: karigar metal owed and job-work charges for the Reporting service's operational reconciliation
+// (checks M and J, OperationalAccountingEvents.md §3.1, §4.3; Phase 4 C11b, E-C11-1). Service tokens only
+// (purchasing.accounting.reconcile, held by nexora-reporting); user tokens are refused.
+// Versioning: breaking changes go into a new package (nexora.purchasing.v2); never renumber or reuse field numbers.
+// Amounts are invariant-culture decimal strings in the base currency.
+// Author: admin@nexroa.com · Copyright (c) 2026 NEXORA
+syntax = "proto3";
+
+package nexora.purchasing.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Purchasing.V1";
+
+service JobWorkLedger {
+  // Σ owed metal value of every karigar balance (the carrying value on Metal payable), split per branch and metal, and per
+  // karigar the job-work charges accrued by posted job receipts and the service charges of the karigar's posted supplier
+  // bills (bills are not linked to receipts, KarigarJobWork.md §1.4).
+  rpc GetBalances (GetJobWorkBalancesRequest) returns (GetJobWorkBalancesReply);
+}
+
+message GetJobWorkBalancesRequest {
+  string organization_id = 1;
+}
+
+message OwedValueRow {
+  string unit_id = 1;
+  string metal_id = 2;
+  string owed_value = 3;
+}
+
+message KarigarCharges {
+  string party_id = 1;
+  string party_code = 2;
+  string party_name = 3;
+  string accrued = 4;
+  string billed = 5;
+}
+
+message GetJobWorkBalancesReply {
+  string owed_value_total = 1;
+  repeated OwedValueRow owed = 2;
+  repeated KarigarCharges karigars = 3;
+}

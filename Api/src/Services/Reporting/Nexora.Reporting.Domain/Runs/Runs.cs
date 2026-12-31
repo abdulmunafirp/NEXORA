@@ -24,7 +24,20 @@ public static class RebuildKinds
     /// </summary>
     public const string Upgrade = "Upgrade";
 
-    public static IReadOnlyList<string> All { get; } = [InitialLoad, Manual, Upgrade];
+    /// <summary>C12a: first operational load of a company (OperationalReports.md OP-R7; system work, not audited).</summary>
+    public const string OperationalLoad = "OperationalLoad";
+
+    /// <summary>C12a: operational rebuild requested by a user with <c>reports.projection.rebuild</c> (mark and sweep; audited).</summary>
+    public const string OperationalRebuild = "OperationalRebuild";
+
+    public static IReadOnlyList<string> All { get; } = [InitialLoad, Manual, Upgrade, OperationalLoad, OperationalRebuild];
+
+    /// <summary>The ledger kinds (shadow and swap); the operational kinds re-read the operational feeds in place.</summary>
+    public static IReadOnlyList<string> Ledger { get; } = [InitialLoad, Manual, Upgrade];
+
+    public static IReadOnlyList<string> Operational { get; } = [OperationalLoad, OperationalRebuild];
+
+    public static bool IsOperational(string kind) => kind is OperationalLoad or OperationalRebuild;
 }
 
 /// <summary>
@@ -74,6 +87,17 @@ public sealed class RebuildRun
     };
 
     public void Claim(DateTimeOffset at) => ClaimedAt = at;
+
+    /// <summary>C12a: the run read <paramref name="records"/> operational records (shown as entries loaded) and swept <paramref name="removed"/>.</summary>
+    public void CompleteOperational(int records, int removed, DateTimeOffset at)
+    {
+        Status = RunStatuses.Completed;
+        EntriesLoaded = records;
+        LiveRowsMerged = removed;
+        Matched = removed == 0;
+        CompletedAt = at;
+        Message = removed == 0 ? null : $"{removed} record(s) held only in Reporting were removed.";
+    }
 
     public void Progress(int entries, int openItems)
     {
@@ -188,7 +212,23 @@ public static class DifferenceKinds
     /// <summary>C5: an allocation missing, extra or with another version / amount than in the Accounting Engine.</summary>
     public const string Allocation = "Allocation";
 
-    public static IReadOnlyList<string> All { get; } = [Balance, EntryCount, OpenItem, Reference, Allocation];
+    /// <summary>C12a: sales or purchase document totals per type and branch differ from the owner's feed totals.</summary>
+    public const string OperationalDocument = "OperationalDocument";
+
+    /// <summary>C12a: sales order totals per status and branch differ from the Sales feed totals.</summary>
+    public const string OperationalOrder = "OperationalOrder";
+
+    /// <summary>C12b: on-hand stock per branch, location, category and purity, or the movement count, differs from Inventory.</summary>
+    public const string OperationalStock = "OperationalStock";
+
+    /// <summary>C12b: a karigar's fine balance, owed fine or owed value per branch and metal differs from Purchasing.</summary>
+    public const string KarigarMetal = "KarigarMetal";
+
+    /// <summary>C12b: the count or Σ rate of active board rates per purity differs from Inventory.</summary>
+    public const string BoardRate = "BoardRate";
+
+    public static IReadOnlyList<string> All { get; } =
+        [Balance, EntryCount, OpenItem, Reference, Allocation, OperationalDocument, OperationalOrder, OperationalStock, KarigarMetal, BoardRate];
 }
 
 /// <summary>One persistent difference found by a reconciliation run.</summary>
@@ -243,6 +283,16 @@ public sealed class ReconciliationDifference
     {
         RunId = runId, Seq = seq, Kind = DifferenceKinds.Allocation, OpenItemId = debitOpenItemId, PartyId = party,
         ReportingDebit = reportingAmount, EngineDebit = engineAmount, Detail = detail.Length <= DetailMaxLength ? detail : detail[..DetailMaxLength],
+    };
+
+    /// <summary>
+    /// C12a: an operational aggregate (record kind and key) that differs from the owner's <c>GetTotals</c>; the branch column holds the
+    /// key's branch, reporting / owner values the differing figure, the detail names the record kind, key and field.
+    /// </summary>
+    public static ReconciliationDifference Operational(Guid runId, int seq, string kind, Guid? unit, decimal reporting, decimal owner, string detail) => new()
+    {
+        RunId = runId, Seq = seq, Kind = kind, OrganizationUnitId = unit, ReportingDebit = reporting, EngineDebit = owner,
+        Detail = detail.Length <= DetailMaxLength ? detail : detail[..DetailMaxLength],
     };
 
     public static ReconciliationDifference Reference(Guid runId, int seq, Guid? account, Guid? period, Guid? party, string detail) => new()

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Purchasing domain model: supplier bills with their lines and accounting events (Phase 4 C5).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Domain\Nexora.BuildingBlocks.Domain.csproj" />
+  </ItemGroup>
+</Project>

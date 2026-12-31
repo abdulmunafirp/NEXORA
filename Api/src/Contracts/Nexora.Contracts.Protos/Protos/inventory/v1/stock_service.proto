@@ -1,0 +1,112 @@
+// Stock of the Inventory service (StockManagement.md §1.7) for Sales, Orders and Purchasing. No cost travels here.
+// Versioning: breaking changes go into a new package (nexora.inventory.v2); never renumber or reuse field numbers.
+// Decimals travel as invariant strings ("12.345"); times as ISO-8601 UTC.
+// Reserve / Release: service token with inventory.stock.reserve only (all or nothing; another owner -> FAILED_PRECONDITION
+// "stock.piece_unavailable: ..."; the same owner again -> unchanged).
+// GetPieces / GetLots: service token with inventory.stock.view, or a user token with it for its own organisation (branch scope applies).
+// GetLots returns open lots only; GetPieces returns pieces in any status (the caller checks the status).
+syntax = "proto3";
+
+package nexora.inventory.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Inventory.V1";
+
+service StockService {
+  rpc Reserve (ReserveRequest) returns (PiecesReply);
+  // Releases the owner's reservations (all of them when piece_ids is empty).
+  rpc Release (ReleaseRequest) returns (ReleaseReply);
+  rpc GetPieces (GetPiecesRequest) returns (PiecesReply);
+  // Open lots, optionally of one location / metal / category.
+  rpc GetLots (GetLotsRequest) returns (LotsReply);
+}
+
+message ReserveRequest {
+  string organization_id = 1;
+  string owner_type = 2;
+  string owner_id = 3;
+  repeated string piece_ids = 4;
+  repeated string tag_nos = 5;
+  // True: released after inventory.reservation.minutes (counter invoice drafts); false: until released (orders).
+  bool expires = 6;
+  // C9b: pieces reserved by this owner (e.g. sales.order / id) move to the new owner in the same transaction; other owners' pieces stay refused.
+  string take_over_owner_type = 7;
+  string take_over_owner_id = 8;
+}
+
+message ReleaseRequest {
+  string organization_id = 1;
+  string owner_type = 2;
+  string owner_id = 3;
+  repeated string piece_ids = 4;
+}
+
+message ReleaseReply {
+  int32 released = 1;
+}
+
+message GetPiecesRequest {
+  string organization_id = 1;
+  repeated string piece_ids = 2;
+  repeated string tag_nos = 3;
+  // C7 (additive): pieces with these HUIDs (any status) – Purchasing checks a job-work receipt's HUIDs.
+  repeated string huids = 4;
+}
+
+message GetLotsRequest {
+  string organization_id = 1;
+  string location_id = 2;
+  string metal_id = 3;
+  string category_id = 4;
+  // C6b (additive): only these lots (Purchasing checks a bill's lots for a purchase return).
+  repeated string lot_ids = 5;
+}
+
+message StockPiece {
+  string id = 1;
+  string unit_id = 2;
+  string tag_no = 3;
+  string category_id = 4;
+  string category_code = 5;
+  string design_id = 6;
+  string description = 7;
+  string metal_id = 8;
+  string purity_id = 9;
+  string purity_code = 10;
+  string purity_percent = 11;
+  string gross_weight = 12;
+  string stone_weight = 13;
+  string net_weight = 14;
+  string fine_weight = 15;
+  string huid = 16;
+  string location_id = 17;
+  string status = 18;
+  string reserved_by_type = 19;
+  string reserved_by_id = 20;
+  // C6b (additive): the lot the piece was tagged from (empty for pieces received tagged).
+  string source_lot_id = 21;
+}
+
+message PiecesReply {
+  repeated StockPiece pieces = 1;
+}
+
+message StockLot {
+  string id = 1;
+  string unit_id = 2;
+  string lot_no = 3;
+  string category_id = 4;
+  string category_code = 5;
+  string metal_id = 6;
+  string purity_id = 7;
+  string purity_code = 8;
+  string purity_percent = 9;
+  string open_gross_weight = 10;
+  string open_fine_weight = 11;
+  string location_id = 12;
+  // C7 (additive): type of the lot's location (Showroom, Counter, Safe, Karigar, InTransit, Melting).
+  string location_type = 13;
+}
+
+message LotsReply {
+  repeated StockLot lots = 1;
+}

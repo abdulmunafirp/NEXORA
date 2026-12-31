@@ -36,7 +36,7 @@ function New-AlUser([string] $Name, [string[]] $Permissions) {
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_AL_$($alTag)_$Name".ToUpper(); name = "RT allocations $alTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $al.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -113,7 +113,7 @@ Invoke-TestCase 'AL-00' 'Set-up: company, chart, FY2026, bank account; customers
     foreach ($p in @(@('C', 'Customer'), @('C2', 'Customer'), @('S', 'Supplier'))) {
         $body = @{ code = "$($p[0])-$alTag"; name = "RT $($p[0])"; partyType = $p[1]; creditDays = 30 }
         if ($p[1] -eq 'Customer') { $body.receivableAccountId = $al.Receivable } else { $body.payableAccountId = $al.Payable }
-        $r = Invoke-AlAs $al.Clerk POST "$GatewayUrl/api/v1/accounts/parties" $body
+        $r = New-RtParty $al.Clerk $body
         Assert-Equal 201 $r.Code "party $($p[0]) ($($r.Body))"
         $al[$p[0]] = $r.Json.data.id
     }

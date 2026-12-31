@@ -21,14 +21,15 @@ export class JwtFormAuthService implements AuthService {
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly changeListeners = new Set<Listener<AuthSession | null>>();
   private readonly expiredListeners = new Set<Listener<void>>();
+  private readonly signedOutListeners = new Set<Listener<void>>();
   private readonly logoutChannel = createLogoutChannel();
 
   constructor() {
-    this.logoutChannel.onLogout(() => this.setSession(null));
+    this.logoutChannel.onLogout(() => this.endSession());
   }
 
-  async login(username: string, password: string): Promise<void> {
-    this.accept(await authApi.login(username, password));
+  async login(username: string, password: string, rememberMe: boolean): Promise<void> {
+    this.accept(await authApi.login(username, password, rememberMe));
   }
 
   async logout(): Promise<void> {
@@ -37,7 +38,7 @@ export class JwtFormAuthService implements AuthService {
     } catch (error) {
       logger.warn('Logout request failed; the local session is cleared anyway.', { error: String(error) });
     }
-    this.setSession(null);
+    this.endSession();
     this.logoutChannel.announceLogout();
   }
 
@@ -87,12 +88,23 @@ export class JwtFormAuthService implements AuthService {
     return () => this.expiredListeners.delete(listener);
   }
 
+  onSignedOut(listener: Listener<void>): () => void {
+    this.signedOutListeners.add(listener);
+    return () => this.signedOutListeners.delete(listener);
+  }
+
   /** A failed refresh has already cleared the session, so listeners are told even when no session is left. */
   expire(): void {
     if (this.session) {
       this.setSession(null);
     }
     this.expiredListeners.forEach((listener) => listener());
+  }
+
+  /** Clears the session after a sign-out; listeners hear the reason first. */
+  private endSession(): void {
+    this.signedOutListeners.forEach((listener) => listener());
+    this.setSession(null);
   }
 
   private async performRefresh(): Promise<boolean> {

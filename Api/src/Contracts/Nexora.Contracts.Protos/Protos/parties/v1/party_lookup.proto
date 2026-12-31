@@ -1,0 +1,89 @@
+// Party service lookup contract (PartyMaster.md §1.9) for Sales, Purchasing, Inventory and Reporting.
+// Versioning: breaking changes go into a new package (nexora.parties.v2); never renumber or reuse field numbers.
+// User tokens: the view permission of the party's type and the user's data scope (branch restriction) apply; a party the
+// user may not see is NOT_FOUND. Service tokens: parties.party.lookup, no branch restriction.
+syntax = "proto3";
+
+package nexora.parties.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Parties.V1";
+
+service PartyLookup {
+  rpc Get (GetPartyRequest) returns (PartyInfo);
+  // Up to 500 ids; unknown or invisible ids are left out.
+  rpc GetMany (GetPartiesRequest) returns (GetPartiesReply);
+  // Type-ahead search by code or name (active parties only unless include_inactive).
+  rpc Search (SearchPartiesRequest) returns (GetPartiesReply);
+}
+
+message GetPartyRequest {
+  string organization_id = 1;
+  string party_id = 2;
+}
+
+message GetPartiesRequest {
+  string organization_id = 1;
+  repeated string party_ids = 2;
+}
+
+message SearchPartiesRequest {
+  string organization_id = 1;
+  string query = 2;
+  // Customer or Supplier (Both parties match either); empty = any.
+  string kind = 3;
+  // Trade, BullionDealer, JobWorker or Service; empty = any.
+  string supplier_type = 4;
+  // Branch the document is for: parties restricted to other branches are left out; empty = no branch filter.
+  string unit_id = 5;
+  // 1-100 (default 20).
+  int32 take = 6;
+  bool include_inactive = 7;
+}
+
+message PartyAddressInfo {
+  string address_type_code = 1;
+  string line1 = 2;
+  string line2 = 3;
+  string city = 4;
+  string region = 5;
+  string postal_code = 6;
+  string country_code = 7;
+}
+
+message PartyTermsInfo {
+  int32 credit_days = 1;
+  // Decimal as invariant text; empty = unlimited.
+  string credit_limit = 2;
+  string default_payment_mode = 3;
+  string early_discount_percent = 4;
+  int32 early_discount_days = 5;
+}
+
+message PartyInfo {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string display_name = 4;
+  string party_type = 5;
+  string supplier_type = 6;
+  string category = 7;
+  bool active = 8;
+  bool is_walk_in = 9;
+  string walk_in_unit_id = 10;
+  string registration_type = 11;
+  string state_code = 12;
+  bool has_gstin = 13;
+  // Only for service tokens and users holding parties.taxid.reveal; empty otherwise.
+  string gstin = 14;
+  string default_receivable_account_id = 15;
+  string default_payable_account_id = 16;
+  PartyTermsInfo terms = 17;
+  bool has_verified_kyc = 18;
+  PartyAddressInfo billing_address = 19;
+  repeated string branch_unit_ids = 20;
+  int64 version = 21;
+}
+
+message GetPartiesReply {
+  repeated PartyInfo parties = 1;
+}

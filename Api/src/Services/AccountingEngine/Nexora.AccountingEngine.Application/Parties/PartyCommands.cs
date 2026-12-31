@@ -128,9 +128,10 @@ public static class CreatePartyHandler
 {
     public static async Task<PartyDto> Handle(
         CreateParty command, FinancialEntityGuard guard, PartyRules rules, IIntegrationEventPublisher publisher, IAuditPublisher audit, IUnitOfWork unitOfWork,
-        PartyReader reader, CancellationToken cancellationToken)
+        PartyReader reader, PartyMasterGuard master, CancellationToken cancellationToken)
     {
         var company = await guard.RequireActiveCompanyAsync(cancellationToken);
+        await using var transaction = await master.BeginEngineWriteAsync(company.Id, cancellationToken);
         var input = command.Party;
         await rules.EnsureUniqueCodeAsync(company.Id, input.Code, null, cancellationToken);
         await rules.EnsureControlAccountsAsync(company.Id, input, cancellationToken);
@@ -140,6 +141,7 @@ public static class CreatePartyHandler
         await publisher.PublishAsync(new PartyCreatedV1(party.Id, party.Code, party.Name, party.PartyType, party.Category, party.ReceivableAccountId, party.PayableAccountId) { OrganizationId = company.Id });
         await audit.RecordAsync(PartyRules.Audit("accounts.party.created", party, $"Party {party.Code} ({party.PartyType}) created.", null, PartyRules.Snapshot(party)), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await reader.ReadAsync(party, cancellationToken);
     }
 }
@@ -148,9 +150,10 @@ public static class UpdatePartyHandler
 {
     public static async Task<PartyDto> Handle(
         UpdateParty command, FinancialEntityGuard guard, PartyRules rules, IIntegrationEventPublisher publisher, IAuditPublisher audit, IUnitOfWork unitOfWork,
-        PartyReader reader, CancellationToken cancellationToken)
+        PartyReader reader, PartyMasterGuard master, CancellationToken cancellationToken)
     {
         var company = await guard.RequireActiveCompanyAsync(cancellationToken);
+        await using var transaction = await master.BeginEngineWriteAsync(company.Id, cancellationToken);
         var party = await rules.RequireAsync(company.Id, command.Id, cancellationToken);
         PartyStatus.ExpectVersion(rules.Repository, party, command.RowVersion);
         var input = command.Party;
@@ -176,6 +179,8 @@ public static class UpdatePartyHandler
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
+        await transaction.CommitAsync(cancellationToken);
+
         return await reader.ReadAsync(party, cancellationToken);
     }
 }
@@ -184,9 +189,10 @@ public static class SetPartyStatusHandler
 {
     public static async Task<PartyDto> Handle(
         SetPartyStatus command, FinancialEntityGuard guard, PartyRules rules, IIntegrationEventPublisher publisher, IAuditPublisher audit, IUnitOfWork unitOfWork,
-        PartyReader reader, CancellationToken cancellationToken)
+        PartyReader reader, PartyMasterGuard master, CancellationToken cancellationToken)
     {
         var company = await guard.RequireActiveCompanyAsync(cancellationToken);
+        await using var transaction = await master.BeginEngineWriteAsync(company.Id, cancellationToken);
         var party = await rules.RequireAsync(company.Id, command.Id, cancellationToken);
         PartyStatus.ExpectVersion(rules.Repository, party, command.RowVersion);
         if (party.Active == command.Active)
@@ -199,6 +205,7 @@ public static class SetPartyStatusHandler
         await audit.RecordAsync(PartyRules.Audit("accounts.party.status-changed", party, $"Party {party.Code} {(party.Active ? "reactivated" : "deactivated")}.",
             new Dictionary<string, object?> { ["active"] = !party.Active }, new Dictionary<string, object?> { ["active"] = party.Active }), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await reader.ReadAsync(party, cancellationToken);
     }
 }

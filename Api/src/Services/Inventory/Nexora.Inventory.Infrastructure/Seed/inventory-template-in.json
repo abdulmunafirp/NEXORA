@@ -1,0 +1,43 @@
+{
+  "metals": [
+    {
+      "code": "XAU",
+      "name": "Gold",
+      "purities": [
+        { "code": "24K", "name": "24 karat", "purityPercent": 99.9, "isRateBasis": true, "rateMode": "Derived", "sortOrder": 10 },
+        { "code": "22K", "name": "22 karat", "purityPercent": 91.6, "isRateBasis": false, "rateMode": "Derived", "sortOrder": 20 },
+        { "code": "18K", "name": "18 karat", "purityPercent": 75.0, "isRateBasis": false, "rateMode": "Derived", "sortOrder": 30 },
+        { "code": "14K", "name": "14 karat", "purityPercent": 58.5, "isRateBasis": false, "rateMode": "Derived", "sortOrder": 40 }
+      ]
+    },
+    {
+      "code": "XAG",
+      "name": "Silver",
+      "purities": [
+        { "code": "999", "name": "Fine silver 999", "purityPercent": 99.9, "isRateBasis": true, "rateMode": "Derived", "sortOrder": 10 },
+        { "code": "925", "name": "Sterling silver 925", "purityPercent": 92.5, "isRateBasis": false, "rateMode": "Derived", "sortOrder": 20 }
+      ]
+    }
+  ],
+  "mainCategories": [
+    { "code": "GOLD", "name": "Gold", "sortOrder": 10 },
+    { "code": "DIAMOND", "name": "Diamond", "sortOrder": 20 },
+    { "code": "SILVER", "name": "Silver", "sortOrder": 30 },
+    { "code": "METAL", "name": "Bullion and old gold", "sortOrder": 40 },
+    { "code": "STONE", "name": "Stones", "sortOrder": 50 },
+    { "code": "SERVICE", "name": "Services", "sortOrder": 60 }
+  ],
+  "categories": [
+    { "code": "NECKLACE", "mainCategoryCode": "GOLD", "name": "Necklaces", "kind": "Jewellery", "metalCode": "XAU", "purityCode": "22K", "makingBasis": "PerGram", "makingValue": 650, "wastagePercent": 8, "hallmarkCharge": 45, "huidRequired": true, "hsnCode": "7113", "sortOrder": 10 },
+    { "code": "CHAIN", "mainCategoryCode": "GOLD", "name": "Chains", "kind": "Jewellery", "metalCode": "XAU", "purityCode": "22K", "makingBasis": "PerGram", "makingValue": 650, "wastagePercent": 8, "hallmarkCharge": 45, "huidRequired": true, "hsnCode": "7113", "sortOrder": 20 },
+    { "code": "RING", "mainCategoryCode": "GOLD", "name": "Rings", "kind": "Jewellery", "metalCode": "XAU", "purityCode": "22K", "makingBasis": "PerGram", "makingValue": 650, "wastagePercent": 8, "hallmarkCharge": 45, "huidRequired": true, "hsnCode": "7113", "sortOrder": 30 },
+    { "code": "BANGLE", "mainCategoryCode": "GOLD", "name": "Bangles", "kind": "Jewellery", "metalCode": "XAU", "purityCode": "22K", "makingBasis": "PerGram", "makingValue": 650, "wastagePercent": 8, "hallmarkCharge": 45, "huidRequired": true, "hsnCode": "7113", "sortOrder": 40 },
+    { "code": "EARRING", "mainCategoryCode": "GOLD", "name": "Earrings", "kind": "Jewellery", "metalCode": "XAU", "purityCode": "22K", "makingBasis": "PerGram", "makingValue": 650, "wastagePercent": 8, "hallmarkCharge": 45, "huidRequired": true, "hsnCode": "7113", "sortOrder": 50 },
+    { "code": "BULLION", "mainCategoryCode": "METAL", "name": "Fine Gold / Bullion", "kind": "Metal", "metalCode": "XAU", "purityCode": "24K", "makingBasis": "PerGram", "makingValue": 0, "wastagePercent": 0, "hallmarkCharge": 0, "huidRequired": false, "hsnCode": "7108", "sortOrder": 60 },
+    { "code": "OLDGOLD", "mainCategoryCode": "METAL", "name": "Old Gold", "kind": "Metal", "metalCode": "XAU", "purityCode": "22K", "makingBasis": "PerGram", "makingValue": 0, "wastagePercent": 0, "hallmarkCharge": 0, "huidRequired": false, "hsnCode": "7113", "sortOrder": 70 },
+    { "code": "SILVER", "mainCategoryCode": "SILVER", "name": "Silver articles", "kind": "Jewellery", "metalCode": "XAG", "purityCode": "925", "makingBasis": "PerGram", "makingValue": 0, "wastagePercent": 0, "hallmarkCharge": 0, "huidRequired": false, "hsnCode": "7106", "sortOrder": 80 },
+    { "code": "STONE", "mainCategoryCode": "STONE", "name": "Precious stones", "kind": "Stone", "metalCode": null, "purityCode": null, "makingBasis": "Fixed", "makingValue": 0, "wastagePercent": 0, "hallmarkCharge": 0, "huidRequired": false, "hsnCode": "7103", "sortOrder": 90 },
+    { "code": "JOBWORK", "mainCategoryCode": "SERVICE", "name": "Job work", "kind": "Service", "metalCode": null, "purityCode": null, "makingBasis": "Fixed", "makingValue": 0, "wastagePercent": 0, "hallmarkCharge": 0, "huidRequired": false, "hsnCode": "998892", "sortOrder": 100 },
+    { "code": "REPAIR", "mainCategoryCode": "SERVICE", "name": "Repairs", "kind": "Service", "metalCode": null, "purityCode": null, "makingBasis": "Fixed", "makingValue": 0, "wastagePercent": 0, "hallmarkCharge": 0, "huidRequired": false, "hsnCode": "998729", "sortOrder": 110 }
+  ]
+}

@@ -65,6 +65,37 @@ public sealed class ConflictException : Exception
 }
 
 /// <summary>
+/// The resource or operation has moved elsewhere for good (HTTP 410), for example a master-data write after the master
+/// moved to another service (Phase 4 C1: <c>party.moved</c>). The message names where it went.
+/// </summary>
+public sealed class GoneException : Exception
+{
+    public GoneException(string code, string message)
+        : base(message)
+    {
+        Code = code;
+    }
+
+    public GoneException()
+        : this("gone", "The resource is no longer available here.")
+    {
+    }
+
+    public GoneException(string message)
+        : this("gone", message)
+    {
+    }
+
+    public GoneException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+        Code = "gone";
+    }
+
+    public string Code { get; }
+}
+
+/// <summary>
 /// Permissions (or another access fact) could not be determined right now (HTTP 503 <c>AUTHORIZATION_UNAVAILABLE</c>);
 /// never treated as granted and not audited as a denial (RolePermissionManagement.md §1.5).
 /// </summary>

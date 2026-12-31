@@ -84,6 +84,15 @@ public sealed class Party : AuditableAggregateRoot<Guid>, IOrganizationScoped
 
     public bool Active { get; private set; }
 
+    /// <summary>
+    /// Supplier sub-type from the Party service (Phase 4 C1: <c>Trade</c>, <c>BullionDealer</c>, <c>JobWorker</c>, <c>Service</c>);
+    /// null for customers and for Phase 2B parties of a company that is not migrated.
+    /// </summary>
+    public string? SupplierType { get; private set; }
+
+    /// <summary>Highest applied <c>PartySnapshotV1</c> version (0 = written by Phase 2B or not projected yet).</summary>
+    public long SnapshotVersion { get; private set; }
+
     public uint RowVersion { get; private set; }
 
     public IReadOnlyCollection<PartyAddress> Addresses => addresses;
@@ -136,6 +145,33 @@ public sealed class Party : AuditableAggregateRoot<Guid>, IOrganizationScoped
             .Select(a => a.LedgerAccountId).ToList();
 
     public void SetActive(bool active) => Active = active;
+
+    /// <summary>
+    /// A party first seen through the Party service projection (Phase4_Database_Design.md §4.1): same id as in the Party
+    /// service, version 0 until <see cref="ApplySnapshot"/> runs.
+    /// </summary>
+    public static Party CreateProjection(Guid id, Guid organizationId) =>
+        new() { Id = id, OrganizationId = organizationId, Active = true, SnapshotVersion = 0 };
+
+    /// <summary>
+    /// Applies a Party service snapshot when it is newer than the one applied (out-of-order and duplicate snapshots are
+    /// ignored; returns false then). The tax id, e-mail and phone of the row stay frozen (DB-3): the Party service owns them.
+    /// </summary>
+    public bool ApplySnapshot(long version, PartyDetails details, string? supplierType, bool active)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        if (version <= SnapshotVersion)
+        {
+            return false;
+        }
+
+        var frozen = (TaxId, Email, Phone);
+        Update(details with { TaxId = frozen.TaxId, Email = frozen.Email, Phone = frozen.Phone });
+        SupplierType = PartyTypes.IsSupplier(details.PartyType) ? Clean(supplierType) : null;
+        Active = active;
+        SnapshotVersion = version;
+        return true;
+    }
 
     /// <summary>The party's default control account for a control kind (<c>Receivable</c> / <c>Payable</c>).</summary>
     public Guid? ControlAccountFor(string controlKind) => controlKind switch

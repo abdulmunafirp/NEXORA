@@ -13,7 +13,7 @@ public sealed record RemoveDocumentRequest(string? Reason);
 /// with the caller's token. Storage keys never appear in an answer; downloads are attachments with <c>nosniff</c>.
 /// </summary>
 [Route("api/v1/documents")]
-public sealed class DocumentsController(DocumentService documents) : ApiControllerBase
+public sealed class DocumentsController(DocumentService documents, ThumbnailService thumbnails) : ApiControllerBase
 {
     [HttpPost]
     [Consumes("multipart/form-data")]
@@ -27,6 +27,12 @@ public sealed class DocumentsController(DocumentService documents) : ApiControll
     [HttpGet]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<DocumentDto>>>> List([FromQuery] string ownerType, [FromQuery] Guid ownerId, CancellationToken cancellationToken) =>
         OkResponse(await documents.ListAsync(ownerType, ownerId, cancellationToken));
+
+    /// <summary>Thumbnails of records that carry images: the newest per record, or all of one record (<c>latestOnly=false</c>).</summary>
+    [HttpGet("thumbnails")]
+    public async Task<ActionResult<ApiResponse<ThumbnailsDto>>> Thumbnails(
+        [FromQuery] string ownerType, [FromQuery] Guid[] ownerIds, [FromQuery] bool latestOnly = true, CancellationToken cancellationToken = default) =>
+        OkResponse(await thumbnails.ListAsync(ownerType, ownerIds, latestOnly, cancellationToken));
 
     [HttpGet("{id:guid}/content")]
     public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)

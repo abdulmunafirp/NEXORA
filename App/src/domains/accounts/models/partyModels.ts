@@ -1,8 +1,9 @@
-/** Customers and suppliers, open items and the party ledger (ReceivablesPayables.md) as returned by the Accounting Engine. */
+/**
+ * Parties as the Accounting Engine knows them (journal / voucher lines), open items, allocations and the party ledger
+ * (ReceivablesPayables.md). The party master itself is maintained by the Party service since Phase 4 C1 (domains/masters).
+ */
 
 export type PartyType = 'Customer' | 'Supplier' | 'Both';
-
-export const PARTY_TYPES: readonly PartyType[] = ['Customer', 'Supplier', 'Both'];
 
 export interface PartyAddress {
   readonly addressTypeCode: string;
@@ -12,53 +13,6 @@ export interface PartyAddress {
   readonly region: string | null;
   readonly postalCode: string | null;
   readonly countryCode: string | null;
-}
-
-export interface PartyListItem {
-  readonly id: string;
-  readonly code: string;
-  readonly name: string;
-  readonly partyType: PartyType;
-  readonly category: string | null;
-  readonly taxIdMasked: string | null;
-  readonly creditDays: number;
-  readonly active: boolean;
-  /** Σ open items (debit positive: a customer owes us; credit negative: we owe or hold an advance). */
-  readonly balance: number;
-  readonly openItemCount: number;
-  readonly rowVersion: number;
-}
-
-export interface Party extends PartyListItem {
-  readonly hasTaxId: boolean;
-  readonly email: string | null;
-  readonly phone: string | null;
-  /** Default receivable / payable account (used by automatic postings and pre-filled on vouchers). */
-  readonly receivableAccountId: string | null;
-  readonly payableAccountId: string | null;
-  /** Every assigned account of the kind, the default first. */
-  readonly receivableAccountIds: readonly string[];
-  readonly payableAccountIds: readonly string[];
-  readonly isUsed: boolean;
-  readonly addresses: readonly PartyAddress[];
-}
-
-/** Body of create / edit; the tax id is sent in full (editors read it through the tax-id endpoint). */
-export interface PartyRequest {
-  readonly code: string;
-  readonly name: string;
-  readonly partyType: PartyType;
-  readonly category: string | null;
-  readonly taxId: string | null;
-  readonly email: string | null;
-  readonly phone: string | null;
-  readonly creditDays: number;
-  /** The default account of each kind; the server adds it to the matching list when missing. */
-  readonly receivableAccountId: string | null;
-  readonly payableAccountId: string | null;
-  readonly receivableAccountIds: readonly string[];
-  readonly payableAccountIds: readonly string[];
-  readonly addresses: readonly PartyAddress[];
 }
 
 /** Most receivable (or payable) accounts one party may hold (server limit). */
@@ -180,6 +134,3 @@ export const OPEN_ITEM_STATUS_VIEW: Readonly<Record<OpenItemStatus, { readonly c
   Settled: { color: 'success', label: 'Settled' },
   Reversed: { color: 'default', label: 'Reversed' },
 };
-
-export const PartyLimits = { code: 30, name: 200, category: 30, taxId: 50, email: 256, phone: 30, maxCreditDays: 3650 } as const;
-export const PARTY_CODE_PATTERN = /^[A-Za-z0-9._-]{1,30}$/;

@@ -26,23 +26,38 @@ public sealed class MappingResolverGrpcService(IMessageBus bus) : MappingResolve
             Component = l.Component, Side = l.Side, Amount = l.Amount.ToString(CultureInfo.InvariantCulture), AccountSource = l.AccountSource,
             LedgerAccountId = l.LedgerAccountId?.ToString() ?? string.Empty, AccountRole = l.AccountRole ?? string.Empty, RuleId = l.RuleId.ToString(),
             AccountCode = l.AccountCode ?? string.Empty, AccountActive = l.AccountActive, AccountPostingAllowed = l.AccountPostingAllowed, ControlKind = l.ControlKind ?? string.Empty,
+            ItemCategory = l.ItemCategory ?? string.Empty,
         }));
-        reply.Unresolved.AddRange(result.Unresolved.Select(u => new Contracts.Protos.Accounts.V1.UnresolvedSide { Component = u.Component, Side = u.Side }));
+        reply.Unresolved.AddRange(result.Unresolved.Select(u => new Contracts.Protos.Accounts.V1.UnresolvedSide { Component = u.Component, Side = u.Side, ItemCategory = u.ItemCategory ?? string.Empty }));
         return reply;
     }
 
-    private static Dictionary<string, decimal> Amounts(ResolveRequest request)
+    /// <summary>
+    /// Phase 4 C11b (E-C11-2 b): the distinct fixed accounts (active and inactive rules) of each requested slot, in request
+    /// order – the Reporting reconciliation's stock, metal payable and accrual accounts (O15).
+    /// </summary>
+    public override async Task<ListTargetsReply> ListTargets(ListTargetsRequest request, ServerCallContext context)
     {
-        var amounts = new Dictionary<string, decimal>(StringComparer.Ordinal);
-        foreach (var component in request.Components)
+        var query = new ListMappingTargets(ParseId(request.OrganizationId, "organization_id"),
+            request.Slots.Select(s => new MappingSlotKey(s.EventCode, s.Component, s.Side)).ToList());
+        var result = await InternalGrpcCall.RunAsync(context, "accounts.event.resolve", () => bus.InvokeAsync<IReadOnlyList<MappingSlotTargets>>(query, context.CancellationToken));
+        var reply = new ListTargetsReply();
+        reply.Slots.AddRange(result.Select(s =>
         {
-            amounts[component.Code] = decimal.TryParse(component.Amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
-                ? amount
-                : throw new RpcException(new Status(StatusCode.InvalidArgument, $"Component {component.Code}: amount must be a decimal number."));
-        }
-
-        return amounts;
+            var targets = new SlotTargets { Slot = new MappingSlot { EventCode = s.Slot.EventCode, Component = s.Slot.Component, Side = s.Slot.Side } };
+            targets.Accounts.AddRange(s.Accounts.Select(a => new SlotTarget { LedgerAccountId = a.LedgerAccountId.ToString(), AccountCode = a.AccountCode ?? string.Empty, Active = a.Active }));
+            return targets;
+        }));
+        return reply;
     }
+
+    /// <summary>One amount per entry; entries may repeat a component with different item categories (W2).</summary>
+    private static List<EventAmountLine> Amounts(ResolveRequest request) =>
+        request.Components.Select(component => new EventAmountLine(component.Code,
+            decimal.TryParse(component.Amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
+                ? amount
+                : throw new RpcException(new Status(StatusCode.InvalidArgument, $"Component {component.Code}: amount must be a decimal number.")),
+            Empty(component.ItemCategory))).ToList();
 
     private static string? Empty(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

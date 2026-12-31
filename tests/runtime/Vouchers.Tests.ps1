@@ -39,7 +39,7 @@ function New-VoUser([string] $Name, [string[]] $Permissions) {
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     if ($Permissions.Count -gt 0) {
         $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_VO_$($voTag)_$Name".ToUpper(); name = "RT vouchers $voTag $Name" } | ConvertTo-Json -Compress)).Json.data
-        Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+        Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
         Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $vo.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     }
     $password = New-PolicyPassword
@@ -113,7 +113,7 @@ Invoke-TestCase 'VO-00' 'Set-up: company, chart, FY2026; a clerk with voucher, b
     $vo.Rent = Get-VoAccount '6200'
     $vo.Clerk = New-VoUser 'clerk' $voPermissions
     $vo.Viewer = New-VoUser 'viewer' @('accounts.bank.view', 'accounts.journal.view')
-    $c = Invoke-VoAs $vo.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "C-$voTag"; name = 'RT voucher customer'; partyType = 'Customer'; creditDays = 0; receivableAccountId = $vo.Receivable }
+    $c = New-RtParty $vo.Clerk @{ code = "C-$voTag"; name = 'RT voucher customer'; partyType = 'Customer'; creditDays = 0; receivableAccountId = $vo.Receivable }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $vo.Customer = $c.Json.data.id
 }

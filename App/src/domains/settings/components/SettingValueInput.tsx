@@ -35,7 +35,7 @@ function NumberingFormatField() {
   return (
     <>
       <Form.Item name="value" label="Format" rules={[{ required: true, message: 'Enter a format.' }, numberingRule]} className="mb-1"
-        extra="Tokens: {TYPE} {FY} {YYYY} {MM} {BRANCH} and exactly one {SEQ:n} (n = 3–10). Other characters: letters, digits, - / _">
+        extra="Tokens: {TYPE} {FY} {FY:yy-yy} {YYYY} {MM} {BRANCH} and exactly one {SEQ:n} (n = 3–10). Other characters: letters, digits, - / _">
         <Input maxLength={NUMBERING_FORMAT_MAX_LENGTH} />
       </Form.Item>
       <div className="mb-4"><NumberingPreview /></div>

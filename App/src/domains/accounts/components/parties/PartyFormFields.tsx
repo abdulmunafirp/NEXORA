@@ -1,19 +1,16 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Form, Input, InputNumber, Radio, Select } from 'antd';
+import { Button, Form, Input, Radio, Select } from 'antd';
 import { IconAction } from '@/shared/components/IconAction';
 import type { PostableAccount } from '../../models/journalModels';
-import { MAX_PARTY_CONTROL_ACCOUNTS, PARTY_CODE_PATTERN, PARTY_TYPES, PartyLimits, type AddressType, type PartyType } from '../../models/partyModels';
+import { MAX_PARTY_CONTROL_ACCOUNTS, type AddressType } from '../../models/partyModels';
 
-interface PartyFormFieldsProps {
-  readonly accounts: readonly PostableAccount[];
-  readonly codeLocked: boolean;
-  readonly taxIdAction: React.ReactNode;
-}
+/** The account fields the control-account rows need (journal form accounts, Party form options). */
+export type ControlAccountChoice = Pick<PostableAccount, 'id' | 'code' | 'name' | 'controlKind'>;
 
-const accountOptions = (accounts: readonly PostableAccount[], kind: string) =>
+const accountOptions = (accounts: readonly ControlAccountChoice[], kind: string) =>
   accounts.filter((a) => a.controlKind === kind).map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }));
 
-type ControlKind = 'Receivable' | 'Payable';
+export type ControlKind = 'Receivable' | 'Payable';
 
 const FIELDS: Readonly<Record<ControlKind, { readonly list: 'receivableAccountIds' | 'payableAccountIds'; readonly default: 'receivableAccountId' | 'payableAccountId' }>> = {
   Receivable: { list: 'receivableAccountIds', default: 'receivableAccountId' },
@@ -57,7 +54,7 @@ function ControlAccountRow({ kind, name, index, ids, defaultId, options, setDefa
   );
 }
 
-function ControlAccountList({ kind, accounts }: { readonly kind: ControlKind; readonly accounts: readonly PostableAccount[] }) {
+export function ControlAccountList({ kind, accounts }: { readonly kind: ControlKind; readonly accounts: readonly ControlAccountChoice[] }) {
   const form = Form.useFormInstance();
   const names = FIELDS[kind];
   const defaultId = Form.useWatch<AccountRowValue>(names.default, form);
@@ -83,30 +80,6 @@ function ControlAccountList({ kind, accounts }: { readonly kind: ControlKind; re
         )}
       </Form.List>
     </Form.Item>
-  );
-}
-
-/** Code, name, type, control accounts, category, tax id, contact and credit days (ReceivablesPayables.md §1.1). */
-export function PartyFormFields({ accounts, codeLocked, taxIdAction }: PartyFormFieldsProps) {
-  const type = Form.useWatch<PartyType | undefined>('partyType') ?? 'Customer';
-  return (
-    <>
-      <Form.Item name="code" label="Code" rules={[{ required: true, message: 'Enter a code.' }, { pattern: PARTY_CODE_PATTERN, message: "1-30 letters, digits, '.', '-' or '_'." }]}
-        extra={codeLocked ? 'Fixed: the party is used on journals.' : 'Unique in the company, ignoring letter case.'}>
-        <Input maxLength={PartyLimits.code} disabled={codeLocked} />
-      </Form.Item>
-      <Form.Item name="name" label="Name" rules={[{ required: true, whitespace: true, message: 'Enter a name.' }]}><Input maxLength={PartyLimits.name} /></Form.Item>
-      <Form.Item name="partyType" label="Type" rules={[{ required: true }]}><Select options={PARTY_TYPES.map((t) => ({ value: t, label: t }))} /></Form.Item>
-      {type !== 'Supplier' && <ControlAccountList kind="Receivable" accounts={accounts} />}
-      {type !== 'Customer' && <ControlAccountList kind="Payable" accounts={accounts} />}
-      <Form.Item name="category" label="Category" extra="Free code used to group parties (e.g. RETAIL, EXPORT); later also by accounting mappings."><Input maxLength={PartyLimits.category} /></Form.Item>
-      <Form.Item name="taxId" label="Tax id (GSTIN / VAT no.)" extra={taxIdAction}><Input maxLength={PartyLimits.taxId} autoComplete="off" /></Form.Item>
-      <Form.Item name="email" label="Email" rules={[{ type: 'email', message: 'Enter a valid email address.' }]}><Input maxLength={PartyLimits.email} /></Form.Item>
-      <Form.Item name="phone" label="Phone"><Input maxLength={PartyLimits.phone} /></Form.Item>
-      <Form.Item name="creditDays" label="Credit days" extra="Default due date of invoices: document date + credit days." rules={[{ required: true }]}>
-        <InputNumber min={0} max={PartyLimits.maxCreditDays} className="w-full" />
-      </Form.Item>
-    </>
   );
 }
 

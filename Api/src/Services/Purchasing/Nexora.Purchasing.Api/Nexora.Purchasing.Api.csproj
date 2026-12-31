@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <Description>Purchasing service host: supplier bills REST API and DocumentOwner gRPC (Phase 4 C5).</Description>
+    <UserSecretsId>nexora-purchasing-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Purchasing.Infrastructure\Nexora.Purchasing.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Web\Nexora.BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.Protos\Nexora.Contracts.Protos.csproj" />
+  </ItemGroup>
+</Project>

@@ -18,7 +18,7 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("reporting")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63)
                 .HasAnnotation("WolverineEnabled", "true");
 
@@ -106,6 +106,31 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_attempt_at");
 
+                    b.Property<DateTimeOffset?>("OperationalLastEventAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("operational_last_event_at");
+
+                    b.Property<DateTimeOffset?>("OperationalLoadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("operational_loaded_at");
+
+                    b.Property<string>("OperationalResyncRequested")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("operational_resync_requested");
+
+                    b.Property<DateTimeOffset?>("OperationalResyncRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("operational_resync_requested_at");
+
+                    b.Property<string>("OperationalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("NotLoaded")
+                        .HasColumnName("operational_status");
+
                     b.Property<DateTimeOffset?>("OrganizationSyncRequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("organization_sync_requested_at");
@@ -139,6 +164,8 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
 
                     b.ToTable("reporting_companies", "reporting", t =>
                         {
+                            t.HasCheckConstraint("ck_reporting_companies_operational_status", "operational_status IN ('NotLoaded','Loading','Live','Rebuilding','Faulted')");
+
                             t.HasCheckConstraint("ck_reporting_companies_reconciliation_status", "reconciliation_status IN ('NotRun','Matched','Drift')");
 
                             t.HasCheckConstraint("ck_reporting_companies_status", "status IN ('NotLoaded','Loading','Live','Rebuilding','Faulted')");
@@ -748,6 +775,1517 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.InventoryCategoryRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("HsnCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("hsn_code");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("LastEventAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_at");
+
+                    b.Property<string>("MainCategoryCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("main_category_code");
+
+                    b.Property<Guid?>("MainCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("main_category_id");
+
+                    b.Property<string>("MainCategoryName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("main_category_name");
+
+                    b.Property<int?>("MainCategorySortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("main_category_sort_order");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inventory_categories");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_inventory_categories_org");
+
+                    b.ToTable("inventory_categories", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.InventoryLocationRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("LastEventAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_at");
+
+                    b.Property<string>("LocationType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("location_type");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inventory_locations");
+
+                    b.HasIndex("OrganizationId", "UnitId")
+                        .HasDatabaseName("ix_inventory_locations_org_unit");
+
+                    b.ToTable("inventory_locations", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.InventoryMetalRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("LastEventAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inventory_metals");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_inventory_metals_org");
+
+                    b.ToTable("inventory_metals", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.InventoryPurityRef", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsBasis")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_basis");
+
+                    b.Property<DateTimeOffset>("LastEventAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_at");
+
+                    b.Property<Guid>("MetalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("metal_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("PurityPercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("purity_percent");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inventory_purities");
+
+                    b.HasIndex("OrganizationId", "MetalId")
+                        .HasDatabaseName("ix_inventory_purities_org_metal");
+
+                    b.ToTable("inventory_purities", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedBoardRate", b =>
+                {
+                    b.Property<Guid>("RateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rate_id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("approved_by");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_at");
+
+                    b.Property<DateTimeOffset>("LastEventAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_at");
+
+                    b.Property<Guid>("MetalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("metal_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("PurityCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("purity_code");
+
+                    b.Property<Guid>("PurityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purity_id");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("rate_date");
+
+                    b.Property<decimal>("RatePerGram")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("rate_per_gram");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.HasKey("RateId")
+                        .HasName("pk_board_rates");
+
+                    b.HasIndex("OrganizationId", "MetalId", "RateDate", "EffectiveAt")
+                        .HasDatabaseName("ix_board_rates_org_metal_date");
+
+                    b.ToTable("board_rates", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedKarigarEntry", b =>
+                {
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entry_id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("CreditWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("credit_weight");
+
+                    b.Property<decimal>("DebitWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("debit_weight");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("document_number");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("document_type");
+
+                    b.Property<DateOnly>("EntryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("entry_date");
+
+                    b.Property<Guid>("MetalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("metal_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("OrganizationUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<decimal>("OwedValueChange")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("owed_value_change");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.HasKey("EntryId")
+                        .HasName("pk_karigar_metal_entries");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_karigar_metal_entries_document");
+
+                    b.HasIndex("OrganizationId", "PartyId", "MetalId", "EntryDate")
+                        .HasDatabaseName("ix_karigar_metal_entries_party");
+
+                    b.ToTable("karigar_metal_entries", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedPurchaseDocument", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("B2b")
+                        .HasColumnType("boolean")
+                        .HasColumnName("b2b");
+
+                    b.Property<decimal>("Cess")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cess");
+
+                    b.Property<decimal>("Cgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cgst");
+
+                    b.Property<DateOnly>("DocumentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("document_date");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("document_number");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("document_type");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<decimal>("FineWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("fine_weight");
+
+                    b.Property<decimal>("GrossWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("gross_weight");
+
+                    b.Property<decimal>("Igst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("igst");
+
+                    b.Property<bool>("InterState")
+                        .HasColumnType("boolean")
+                        .HasColumnName("inter_state");
+
+                    b.Property<decimal>("NetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("net_weight");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("OrganizationUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<Guid?>("OriginalDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("original_document_id");
+
+                    b.Property<string>("OriginalDocumentNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("original_document_number");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("PartyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("party_name");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<string>("RegistrationType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("registration_type");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("round_off");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.Property<decimal>("Sgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("sgst");
+
+                    b.Property<string>("StateCode")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("state_code");
+
+                    b.Property<string>("SupplierBillNo")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("supplier_bill_no");
+
+                    b.Property<decimal>("Tax")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("tax");
+
+                    b.Property<string>("TaxTreatment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tax_treatment");
+
+                    b.Property<decimal>("Taxable")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("taxable");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("total");
+
+                    b.Property<decimal>("Utgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("utgst");
+
+                    b.HasKey("DocumentId")
+                        .HasName("pk_purchase_documents");
+
+                    b.HasIndex("OrganizationUnitId", "DocumentDate")
+                        .HasDatabaseName("ix_purchase_documents_unit_date");
+
+                    b.HasIndex("OrganizationId", "DocumentDate", "DocumentNumber")
+                        .HasDatabaseName("ix_purchase_documents_org_date");
+
+                    b.ToTable("purchase_documents", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_documents_type", "document_type IN ('Bill','Return')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedPurchaseDocumentLine", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("CategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category_code");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<decimal>("Cess")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cess");
+
+                    b.Property<decimal>("Cgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cgst");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal?>("FineWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("fine_weight");
+
+                    b.Property<decimal?>("GrossWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("gross_weight");
+
+                    b.Property<string>("HsnCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("hsn_code");
+
+                    b.Property<decimal>("Igst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("igst");
+
+                    b.Property<string>("LineKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("line_kind");
+
+                    b.Property<Guid?>("MetalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("metal_id");
+
+                    b.Property<decimal?>("NetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("net_weight");
+
+                    b.Property<Guid?>("PurityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purity_id");
+
+                    b.Property<decimal?>("PurityPercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("purity_percent");
+
+                    b.Property<decimal>("Sgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("sgst");
+
+                    b.Property<decimal?>("StoneWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("stone_weight");
+
+                    b.Property<string>("TaxCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tax_code");
+
+                    b.Property<decimal?>("TaxRatePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("tax_rate_percent");
+
+                    b.Property<decimal>("Utgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("utgst");
+
+                    b.HasKey("DocumentId", "LineNo")
+                        .HasName("pk_purchase_document_lines");
+
+                    b.HasIndex("HsnCode", "TaxRatePercent")
+                        .HasDatabaseName("ix_purchase_document_lines_hsn");
+
+                    b.ToTable("purchase_document_lines", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesDocument", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("B2b")
+                        .HasColumnType("boolean")
+                        .HasColumnName("b2b");
+
+                    b.Property<decimal>("Cess")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cess");
+
+                    b.Property<decimal>("Cgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cgst");
+
+                    b.Property<decimal>("Discount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("discount");
+
+                    b.Property<DateOnly>("DocumentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("document_date");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("document_number");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("document_type");
+
+                    b.Property<decimal>("FineWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("fine_weight");
+
+                    b.Property<decimal>("GrossWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("gross_weight");
+
+                    b.Property<decimal>("Hallmarking")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("hallmarking");
+
+                    b.Property<decimal>("Igst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("igst");
+
+                    b.Property<bool>("InterState")
+                        .HasColumnType("boolean")
+                        .HasColumnName("inter_state");
+
+                    b.Property<bool>("IsWalkIn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_walk_in");
+
+                    b.Property<decimal>("Making")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("making");
+
+                    b.Property<decimal>("MetalValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("metal_value");
+
+                    b.Property<decimal>("NetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("net_weight");
+
+                    b.Property<string>("OrderNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("order_number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("OrganizationUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<Guid?>("OriginalDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("original_document_id");
+
+                    b.Property<string>("OriginalDocumentNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("original_document_number");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("PartyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("party_name");
+
+                    b.Property<int>("Pieces")
+                        .HasColumnType("integer")
+                        .HasColumnName("pieces");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<string>("RegistrationType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("registration_type");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("round_off");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.Property<decimal>("ServiceCharges")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("service_charges");
+
+                    b.Property<decimal>("Sgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("sgst");
+
+                    b.Property<string>("StateCode")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("state_code");
+
+                    b.Property<decimal>("Stones")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("stones");
+
+                    b.Property<decimal>("Taxable")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("taxable");
+
+                    b.Property<string>("TenderSummary")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("tender_summary");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("total");
+
+                    b.Property<decimal>("Utgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("utgst");
+
+                    b.Property<decimal>("ValueAddition")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("value_addition");
+
+                    b.HasKey("DocumentId")
+                        .HasName("pk_sales_documents");
+
+                    b.HasIndex("OrganizationUnitId", "DocumentDate")
+                        .HasDatabaseName("ix_sales_documents_unit_date");
+
+                    b.HasIndex("OrganizationId", "DocumentDate", "DocumentNumber")
+                        .HasDatabaseName("ix_sales_documents_org_date");
+
+                    b.ToTable("sales_documents", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_sales_documents_type", "document_type IN ('Invoice','Return')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesDocumentLine", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("CategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category_code");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<decimal>("Cess")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cess");
+
+                    b.Property<decimal>("Cgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cgst");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("Discount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("discount");
+
+                    b.Property<decimal>("FineWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("fine_weight");
+
+                    b.Property<decimal>("GrossWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("gross_weight");
+
+                    b.Property<decimal>("Hallmarking")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("hallmarking");
+
+                    b.Property<string>("HsnCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("hsn_code");
+
+                    b.Property<decimal>("Igst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("igst");
+
+                    b.Property<string>("LineKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("line_kind");
+
+                    b.Property<decimal>("LineValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("line_value");
+
+                    b.Property<decimal>("Making")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("making");
+
+                    b.Property<decimal>("MetalValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("metal_value");
+
+                    b.Property<decimal>("NetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("net_weight");
+
+                    b.Property<int>("Pieces")
+                        .HasColumnType("integer")
+                        .HasColumnName("pieces");
+
+                    b.Property<string>("PurityCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("purity_code");
+
+                    b.Property<Guid?>("PurityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purity_id");
+
+                    b.Property<decimal?>("RatePerGram")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("rate_per_gram");
+
+                    b.Property<decimal>("ServiceCharge")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("service_charge");
+
+                    b.Property<decimal>("Sgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("sgst");
+
+                    b.Property<decimal>("StoneWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("stone_weight");
+
+                    b.Property<decimal>("Stones")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("stones");
+
+                    b.Property<string>("TagNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tag_number");
+
+                    b.Property<string>("TaxCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tax_code");
+
+                    b.Property<decimal>("TaxRatePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("tax_rate_percent");
+
+                    b.Property<decimal>("Taxable")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("taxable");
+
+                    b.Property<decimal>("Utgst")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("utgst");
+
+                    b.Property<decimal>("ValueAddition")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("value_addition");
+
+                    b.HasKey("DocumentId", "LineNo")
+                        .HasName("pk_sales_document_lines");
+
+                    b.HasIndex("HsnCode", "TaxRatePercent")
+                        .HasDatabaseName("ix_sales_document_lines_hsn");
+
+                    b.ToTable("sales_document_lines", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesDocumentTender", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer")
+                        .HasColumnName("seq");
+
+                    b.Property<string>("AdvanceNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("advance_number");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("BankAccountName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("bank_account_name");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.HasKey("DocumentId", "Seq")
+                        .HasName("pk_sales_document_tenders");
+
+                    b.ToTable("sales_document_tenders", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesOrder", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<decimal>("AdvanceHeld")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("advance_held");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("BookingDate")
+                        .HasColumnType("date")
+                        .HasColumnName("booking_date");
+
+                    b.Property<decimal>("EstNetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("est_net_weight");
+
+                    b.Property<decimal>("EstTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("est_total");
+
+                    b.Property<decimal?>("InvoicedWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("invoiced_weight");
+
+                    b.Property<string>("JobOrderNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("job_order_number");
+
+                    b.Property<string>("JobOrderStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("job_order_status");
+
+                    b.Property<Guid?>("KarigarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("karigar_id");
+
+                    b.Property<string>("KarigarName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("karigar_name");
+
+                    b.Property<decimal?>("LockedNetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("locked_net_weight");
+
+                    b.Property<string>("OrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("order_number");
+
+                    b.Property<string>("OrderType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("order_type");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("OrganizationUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("party_id");
+
+                    b.Property<string>("PartyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("party_name");
+
+                    b.Property<DateOnly>("PromisedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("promised_date");
+
+                    b.Property<string>("RateOption")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rate_option");
+
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ready_at");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.Property<long>("SnapshotVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("snapshot_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("OrderId")
+                        .HasName("pk_sales_orders");
+
+                    b.HasIndex("OrganizationId", "Status", "PromisedDate")
+                        .HasDatabaseName("ix_sales_orders_org_status_promised");
+
+                    b.ToTable("sales_orders", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesOrderLine", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("CategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category_code");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal?>("EstNetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("est_net_weight");
+
+                    b.Property<bool>("Invoiced")
+                        .HasColumnType("boolean")
+                        .HasColumnName("invoiced");
+
+                    b.Property<string>("PurityCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("purity_code");
+
+                    b.HasKey("OrderId", "LineNo")
+                        .HasName("pk_sales_order_lines");
+
+                    b.ToTable("sales_order_lines", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesOrderRateLock", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("PurityCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("purity_code");
+
+                    b.Property<decimal>("InvoicedWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("invoiced_weight");
+
+                    b.Property<decimal>("LockedNetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("locked_net_weight");
+
+                    b.Property<decimal>("RatePerGram")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("rate_per_gram");
+
+                    b.Property<decimal>("TolerancePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("tolerance_percent");
+
+                    b.HasKey("OrderId", "PurityCode")
+                        .HasName("pk_sales_order_rate_locks");
+
+                    b.ToTable("sales_order_rate_locks", "reporting");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedStockMovement", b =>
+                {
+                    b.Property<Guid>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date")
+                        .HasColumnName("business_date");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<decimal>("CostValue")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("cost_value");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("document_number");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("document_type");
+
+                    b.Property<decimal>("FineWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("fine_weight");
+
+                    b.Property<Guid?>("FromLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_location_id");
+
+                    b.Property<decimal>("GrossWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("gross_weight");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid?>("LotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lot_id");
+
+                    b.Property<string>("LotNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("lot_number");
+
+                    b.Property<Guid?>("MetalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("metal_id");
+
+                    b.Property<string>("MovementType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("movement_type");
+
+                    b.Property<decimal>("NetWeight")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("net_weight");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("OrganizationUnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.Property<Guid?>("PieceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("piece_id");
+
+                    b.Property<short>("Pieces")
+                        .HasColumnType("smallint")
+                        .HasColumnName("pieces");
+
+                    b.Property<Guid>("PurityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purity_id");
+
+                    b.Property<Guid?>("SeenRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seen_run_id");
+
+                    b.Property<string>("TagNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tag_number");
+
+                    b.Property<Guid?>("ToLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_location_id");
+
+                    b.Property<string>("ValuationMethod")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("valuation_method");
+
+                    b.HasKey("MovementId")
+                        .HasName("pk_stock_movements");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_stock_movements_document");
+
+                    b.HasIndex("LotId")
+                        .HasDatabaseName("ix_stock_movements_lot");
+
+                    b.HasIndex("PieceId")
+                        .HasDatabaseName("ix_stock_movements_piece");
+
+                    b.HasIndex("OrganizationId", "FromLocationId")
+                        .HasDatabaseName("ix_stock_movements_from_location");
+
+                    b.HasIndex("OrganizationId", "ToLocationId")
+                        .HasDatabaseName("ix_stock_movements_to_location");
+
+                    b.HasIndex("OrganizationId", "BusinessDate", "OccurredAt")
+                        .HasDatabaseName("ix_stock_movements_org_date");
+
+                    b.HasIndex("OrganizationId", "MetalId", "ValuationMethod", "BusinessDate")
+                        .HasDatabaseName("ix_stock_movements_pool");
+
+                    b.ToTable("stock_movements", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_movements_valuation", "valuation_method IN ('Specific','Average')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ReportingTaxRegion", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("StateCode")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("state_code");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("OrganizationId", "StateCode")
+                        .HasName("pk_tax_regions");
+
+                    b.ToTable("tax_regions", "reporting");
+                });
+
             modelBuilder.Entity("Nexora.Reporting.Domain.Reference.ReportingAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1247,6 +2785,260 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexora.Reporting.Domain.Runs.OperationalReconciliationDifference", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer")
+                        .HasColumnName("seq");
+
+                    b.Property<string>("AccountCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("account_code");
+
+                    b.Property<decimal?>("Actual")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("actual");
+
+                    b.Property<string>("CheckCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("check_code");
+
+                    b.Property<decimal?>("Difference")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("difference");
+
+                    b.Property<string>("DocumentId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("document_number");
+
+                    b.Property<string>("DocumentType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("document_type");
+
+                    b.Property<decimal?>("Expected")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("expected");
+
+                    b.Property<Guid?>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<string>("JournalNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("journal_number");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("LedgerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ledger_account_id");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("message");
+
+                    b.Property<Guid?>("SourceEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<string>("SourceModule")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("source_module");
+
+                    b.HasKey("RunId", "Seq")
+                        .HasName("pk_operational_reconciliation_differences");
+
+                    b.ToTable("operational_reconciliation_differences", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_operational_reconciliation_differences_check", "check_code IN ('D','S','M','C','O','K','J')");
+
+                            t.HasCheckConstraint("ck_operational_reconciliation_differences_kind", "kind IN ('EventMissing','JournalMissing','AnswerMissing','StatusMismatch','JournalWithoutDocument','DuplicateJournal','StockValue','StockAccount','StockLocation','MetalPayable','OpenItems','StockPending','StockFailed','JobWorkAccrual','UnbilledJobWork','CustomerMetalPayable','CustomerMetalMapping','CustomerMetalNotApplicable')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Runs.OperationalReconciliationRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("AccrualGl")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("accrual_gl");
+
+                    b.Property<decimal?>("AccrualUnbilled")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("accrual_unbilled");
+
+                    b.Property<DateTimeOffset?>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
+
+                    b.Property<bool>("CustomerMetalApplicable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("customer_metal_applicable");
+
+                    b.Property<decimal?>("CustomerMetalExpected")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("customer_metal_expected");
+
+                    b.Property<decimal?>("CustomerMetalGl")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("customer_metal_gl");
+
+                    b.Property<int>("DifferencesCustomerMetal")
+                        .HasColumnType("integer")
+                        .HasColumnName("differences_customer_metal");
+
+                    b.Property<int>("DifferencesDocuments")
+                        .HasColumnType("integer")
+                        .HasColumnName("differences_documents");
+
+                    b.Property<int>("DifferencesOpenItems")
+                        .HasColumnType("integer")
+                        .HasColumnName("differences_open_items");
+
+                    b.Property<int>("DifferencesPayable")
+                        .HasColumnType("integer")
+                        .HasColumnName("differences_payable");
+
+                    b.Property<int>("DifferencesStock")
+                        .HasColumnType("integer")
+                        .HasColumnName("differences_stock");
+
+                    b.Property<int>("DifferencesStockLegs")
+                        .HasColumnType("integer")
+                        .HasColumnName("differences_stock_legs");
+
+                    b.Property<int>("DocumentsChecked")
+                        .HasColumnType("integer")
+                        .HasColumnName("documents_checked");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<int>("OpenExceptions")
+                        .HasColumnType("integer")
+                        .HasColumnName("open_exceptions");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Running")
+                        .HasColumnName("outcome");
+
+                    b.Property<decimal?>("PayableExpected")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("payable_expected");
+
+                    b.Property<decimal?>("PayableGl")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("payable_gl");
+
+                    b.Property<int>("PendingEvents")
+                        .HasColumnType("integer")
+                        .HasColumnName("pending_events");
+
+                    b.Property<string>("RequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("requested_by");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<decimal?>("StockExpected")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("stock_expected");
+
+                    b.Property<decimal?>("StockGl")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("stock_gl");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("trigger");
+
+                    b.Property<bool>("Truncated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("truncated");
+
+                    b.Property<DateOnly>("WindowFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("window_from");
+
+                    b.Property<DateOnly>("WindowTo")
+                        .HasColumnType("date")
+                        .HasColumnName("window_to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operational_reconciliation_runs");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_operational_reconciliation_runs_running")
+                        .HasFilter("outcome = 'Running'");
+
+                    b.HasIndex("OrganizationId", "StartedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_operational_reconciliation_runs_org_started");
+
+                    b.ToTable("operational_reconciliation_runs", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_operational_reconciliation_runs_outcome", "outcome IN ('Running','Matched','Drift','Failed')");
+
+                            t.HasCheckConstraint("ck_operational_reconciliation_runs_trigger", "trigger IN ('Scheduled','Manual')");
+                        });
+                });
+
             modelBuilder.Entity("Nexora.Reporting.Domain.Runs.RebuildRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1322,17 +3114,22 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_rebuild_runs");
 
-                    b.HasIndex("OrganizationId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_rebuild_runs_running")
-                        .HasFilter("status = 'Running'");
-
                     b.HasIndex("OrganizationId", "RequestedAt")
                         .HasDatabaseName("ix_rebuild_runs_organization_id_requested_at");
 
+                    b.HasIndex(new[] { "OrganizationId" }, "ux_rebuild_runs_operational_running")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rebuild_runs_operational_running")
+                        .HasFilter("status = 'Running' AND kind IN ('OperationalLoad','OperationalRebuild')");
+
+                    b.HasIndex(new[] { "OrganizationId" }, "ux_rebuild_runs_running")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rebuild_runs_running")
+                        .HasFilter("status = 'Running' AND kind IN ('InitialLoad','Manual','Upgrade')");
+
                     b.ToTable("rebuild_runs", "reporting", t =>
                         {
-                            t.HasCheckConstraint("ck_rebuild_runs_kind", "kind IN ('InitialLoad','Manual','Upgrade')");
+                            t.HasCheckConstraint("ck_rebuild_runs_kind", "kind IN ('InitialLoad','Manual','Upgrade','OperationalLoad','OperationalRebuild')");
 
                             t.HasCheckConstraint("ck_rebuild_runs_status", "status IN ('Running','Completed','Failed')");
                         });
@@ -1404,7 +3201,7 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
 
                     b.ToTable("reconciliation_differences", "reporting", t =>
                         {
-                            t.HasCheckConstraint("ck_reconciliation_differences_kind", "kind IN ('Balance','EntryCount','OpenItem','Reference','Allocation')");
+                            t.HasCheckConstraint("ck_reconciliation_differences_kind", "kind IN ('Balance','EntryCount','OpenItem','Reference','Allocation','OperationalDocument','OperationalOrder','OperationalStock','KarigarMetal','BoardRate')");
                         });
                 });
 
@@ -1606,6 +3403,56 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_statement_layout_lines_parent");
                 });
 
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedPurchaseDocumentLine", b =>
+                {
+                    b.HasOne("Nexora.Reporting.Domain.Operational.ProjectedPurchaseDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_document_lines_purchase_documents_document_id");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesDocumentLine", b =>
+                {
+                    b.HasOne("Nexora.Reporting.Domain.Operational.ProjectedSalesDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_document_lines_sales_documents_document_id");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesDocumentTender", b =>
+                {
+                    b.HasOne("Nexora.Reporting.Domain.Operational.ProjectedSalesDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_document_tenders_sales_documents_document_id");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesOrderLine", b =>
+                {
+                    b.HasOne("Nexora.Reporting.Domain.Operational.ProjectedSalesOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_order_lines_sales_orders_order_id");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Operational.ProjectedSalesOrderRateLock", b =>
+                {
+                    b.HasOne("Nexora.Reporting.Domain.Operational.ProjectedSalesOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_order_rate_locks_sales_orders_order_id");
+                });
+
             modelBuilder.Entity("Nexora.Reporting.Domain.Reference.ReportingAccount", b =>
                 {
                     b.HasOne("Nexora.Reporting.Domain.Reference.StatementClassification", null)
@@ -1614,6 +3461,16 @@ namespace Nexora.Reporting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_accounts_statement_classifications_statement_classification");
+                });
+
+            modelBuilder.Entity("Nexora.Reporting.Domain.Runs.OperationalReconciliationDifference", b =>
+                {
+                    b.HasOne("Nexora.Reporting.Domain.Runs.OperationalReconciliationRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_operational_reconciliation_differences_operational_runs_run");
                 });
 
             modelBuilder.Entity("Nexora.Reporting.Domain.Runs.ReconciliationDifference", b =>

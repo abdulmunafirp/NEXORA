@@ -17,6 +17,17 @@ public sealed class ReportingOptions
     /// <summary>gRPC address of the Accounting Engine (<c>LedgerFeed</c>).</summary>
     public string? EngineAddress { get; set; }
 
+    /// <summary>
+    /// C11b: gRPC addresses of Sales, Purchasing and Inventory (<c>AccountingSourceLedger</c>, <c>JobWorkLedger</c>,
+    /// <c>StockValuation</c>) for the operational reconciliation. Optional: when one is missing the service still starts and an
+    /// operational reconciliation run fails as <c>dependency_unavailable</c> naming the service (OR-R5).
+    /// </summary>
+    public string? SalesAddress { get; set; }
+
+    public string? PurchasingAddress { get; set; }
+
+    public string? InventoryAddress { get; set; }
+
     /// <summary>Deadline of a gRPC call in seconds.</summary>
     public int CallTimeoutSeconds { get; set; } = 10;
 
@@ -73,10 +84,39 @@ public sealed class ReportingTestingOptions
     public int RebuildPauseSeconds { get; set; }
 
     /// <summary>
+    /// R-C4-a: longest time a test may hold a rebuild in that pause (`POST rebuild-runs/{id}/test-hold`, ended by
+    /// `test-release`), so a forgotten hold cannot keep the company rebuilding. Used only while the pause is on.
+    /// </summary>
+    public int RebuildHoldSeconds { get; set; } = 300;
+
+    /// <summary>
     /// C2 follow-up X13: pause of a live company's re-read after it has read the source and before it commits, while it
     /// holds the company row lock, so a test can change the chart / calendar meanwhile (RS-02). Loads are not paused. 0 = off.
     /// </summary>
     public int SyncPauseSeconds { get; set; }
+
+    /// <summary>
+    /// C12a (E-C12-11): pause of an operational run after its feeds were read and before it completes, so a test can observe the
+    /// 503 of the operational reports while the company is <c>Loading</c> (OR-01) and the 409 of a second rebuild request while a
+    /// rebuild is <c>Running</c> (OR-09). 0 = off.
+    /// </summary>
+    public int OperationalLoadPauseSeconds { get; set; }
+}
+
+/// <summary>C12a operational projections (section <c>Reporting:Operational</c>, OperationalReports.md §4.2).</summary>
+public sealed class OperationalProjectionOptions
+{
+    public const string SectionName = "Reporting:Operational";
+
+    /// <summary>Wait after a failed operational load (an owner did not answer) before the next attempt.</summary>
+    public int LoadRetrySeconds { get; set; } = 30;
+
+    /// <summary>An operational run still <c>Running</c> after this many minutes is failed by the run worker (nothing swept).</summary>
+    public int MaxRebuildMinutes { get; set; } = 60;
+
+    public bool IsValid() => LoadRetrySeconds is >= 1 and <= 3600 && MaxRebuildMinutes is >= 1 and <= 1440;
+
+    public const string ValidationMessage = "Reporting:Operational: LoadRetrySeconds 1-3600, MaxRebuildMinutes 1-1440.";
 }
 
 /// <summary>Persistence of the reporting store (one repository: every table belongs to the same read model).</summary>

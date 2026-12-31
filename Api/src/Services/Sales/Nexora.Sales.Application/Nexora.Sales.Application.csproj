@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Sales use cases: price engine preview, sales orders (drafts, estimate, confirmation with rate locks, schedule, ready, design photo access); ports to Party, Accounting Configuration, Inventory and User Administration.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nexora.Sales.Domain\Nexora.Sales.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Nexora.BuildingBlocks.Application\Nexora.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\..\Contracts\Nexora.Contracts.IntegrationEvents\Nexora.Contracts.IntegrationEvents.csproj" />
+  </ItemGroup>
+</Project>

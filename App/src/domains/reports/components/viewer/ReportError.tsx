@@ -11,7 +11,8 @@ interface ReportErrorProps {
   readonly onRetry: () => void;
 }
 
-function NotReady({ waiting, tries, onRetry }: Omit<ReportErrorProps, 'error'>) {
+/** The company's reporting data is still loading: automatic retries, then a Retry button. */
+export function NotReady({ waiting, tries, onRetry }: Omit<ReportErrorProps, 'error'>) {
   if (waiting) {
     return (
       <Alert type="info" showIcon message="Reporting data is still being prepared"

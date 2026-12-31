@@ -35,6 +35,29 @@ public static class ReportingPermissions
     // C11 (ManagementDashboard.md §2.2, K3): opens the dashboard; every widget also needs its report's view key.
     public const string DashboardView = "reports.dashboard.view";
 
+    // Phase 4 C11b (OperationalAccountingEvents.md §4.2): operational reconciliation – view runs and run one now.
+    public const string ReconciliationView = "reports.reconciliation.view";
+    public const string ReconciliationRun = "reports.reconciliation.run";
+
+    // Phase 4 C12a (OperationalReports.md §4.1, R25): operational report families × view / export / print.
+    public const string SalesView = "reports.sales.view";
+    public const string SalesExport = "reports.sales.export";
+    public const string SalesPrint = "reports.sales.print";
+    public const string PurchasesView = "reports.purchases.view";
+    public const string PurchasesExport = "reports.purchases.export";
+    public const string PurchasesPrint = "reports.purchases.print";
+    public const string GstView = "reports.gst.view";
+    public const string GstExport = "reports.gst.export";
+    public const string GstPrint = "reports.gst.print";
+
+    /// <summary>C12b (OperationalReports.md §4.1): stock summary, stock ledger and board-rate history. Value columns also need <see cref="InventoryCostView"/>.</summary>
+    public const string StockView = "reports.stock.view";
+    public const string StockExport = "reports.stock.export";
+    public const string StockPrint = "reports.stock.print";
+
+    /// <summary>Inventory's system-wide cost permission (not declared here): without it the stock reports answer value columns as null.</summary>
+    public const string InventoryCostView = "inventory.cost.view";
+
     /// <summary>The permissions this service enforces (published to User Administration at startup).</summary>
     public static IReadOnlyList<PermissionDeclaration> Catalog { get; } =
     [
@@ -58,6 +81,20 @@ public static class ReportingPermissions
         new(PayablesExport, "Export payable ageing and supplier statements as CSV (audited)."),
         new(PayablesPrint, "Print or save as PDF payable ageing and supplier statements (audited)."),
         new(DashboardView, "View the management dashboard of the active company (each widget also needs the view permission of the report it summarises; limited to the user's branches)."),
+        new(ReconciliationView, "View the operational reconciliation of the active company: documents against journals, stock and karigar metal payable against the GL, open items, stock legs and job-work accrual (needs access to the whole company)."),
+        new(ReconciliationRun, "Run the operational reconciliation of the active company now (needs access to the whole company; audited)."),
+        new(SalesView, "View the sales register and the order book of the active company (limited to the user's branches)."),
+        new(SalesExport, "Export the sales register and the order book as CSV (audited)."),
+        new(SalesPrint, "Print or save as PDF the sales register and the order book (audited)."),
+        new(PurchasesView, "View the purchase register and the karigar metal balances of the active company (limited to the user's branches)."),
+        new(PurchasesExport, "Export the purchase register and the karigar metal balances as CSV (audited)."),
+        new(PurchasesPrint, "Print or save as PDF the purchase register and the karigar metal balances (audited)."),
+        new(GstView, "View the GST summary (output and input tax by rate, HSN or state) of the active company (limited to the user's branches)."),
+        new(GstExport, "Export the GST summary as CSV (audited)."),
+        new(GstPrint, "Print or save as PDF the GST summary (audited)."),
+        new(StockView, "View the stock summary, stock ledger and board-rate history of the active company (limited to the user's branches; values also need inventory.cost.view)."),
+        new(StockExport, "Export the stock summary, stock ledger and board-rate history as CSV (audited)."),
+        new(StockPrint, "Print or save as PDF the stock summary, stock ledger and board-rate history (audited)."),
     ];
 }
 

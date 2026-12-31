@@ -92,13 +92,13 @@ public sealed class EventMappingRules(IEventMappingRepository repository, IChart
 
         return rules.Select(r => new MappingRuleDto(r.Id, r.EventCode, r.Component, r.Side, r.AccountSource, r.LedgerAccountId,
             r.LedgerAccountId is { } a ? accounts.GetValueOrDefault(a)?.Code : null, r.LedgerAccountId is { } b ? accounts.GetValueOrDefault(b)?.Name : null,
-            r.AccountRole, r.BranchId, r.BranchId is { } c ? branches.GetValueOrDefault(c) : null, r.PartyCategory, r.PaymentMethod, r.Specificity, r.Active, r.RowVersion)).ToList();
+            r.AccountRole, r.BranchId, r.BranchId is { } c ? branches.GetValueOrDefault(c) : null, r.PartyCategory, r.PaymentMethod, r.Specificity, r.Active, r.RowVersion, r.ItemCategory)).ToList();
     }
 
     public static Dictionary<string, object?> Snapshot(AccountingEventMapping r) => new()
     {
         ["eventCode"] = r.EventCode, ["component"] = r.Component, ["side"] = r.Side, ["accountSource"] = r.AccountSource, ["ledgerAccountId"] = r.LedgerAccountId,
-        ["accountRole"] = r.AccountRole, ["branchId"] = r.BranchId, ["partyCategory"] = r.PartyCategory, ["paymentMethod"] = r.PaymentMethod, ["active"] = r.Active,
+        ["accountRole"] = r.AccountRole, ["branchId"] = r.BranchId, ["partyCategory"] = r.PartyCategory, ["paymentMethod"] = r.PaymentMethod, ["itemCategory"] = r.ItemCategory, ["active"] = r.Active,
     };
 
     public static AccountingMappingChangedV1 Changed(AccountingEventMapping r, string change) =>
@@ -226,7 +226,7 @@ public static class ResolveMappingHandler
     public static async Task<ResolutionResult> Handle(ResolveMapping query, ICurrentUser currentUser, EventResolver resolver, CancellationToken cancellationToken)
     {
         LookupScope.EnsureCallerOrganization(currentUser, query.OrganizationId);
-        return await resolver.ResolveAsync(query.OrganizationId, query.EventCode, query.Components, query.Dimensions, cancellationToken);
+        return await resolver.ResolveAsync(query.OrganizationId, query.EventCode, query.Amounts, query.Dimensions, cancellationToken);
     }
 }
 
@@ -236,8 +236,9 @@ public static class SimulateEventHandler
     public static async Task<ResolutionResult> Handle(SimulateEvent query, FinancialEntityGuard guard, EventResolver resolver, CancellationToken cancellationToken)
     {
         var company = await guard.RequireCompanyAsync(cancellationToken);
-        return await resolver.ResolveAsync(company.Id, query.EventCode, query.Components ?? new Dictionary<string, decimal>(),
-            new EventDimensions(query.BranchId, query.PartyCategory, query.PaymentMethod), cancellationToken);
+        var amounts = EventResolver.Uncategorised(query.Components ?? new Dictionary<string, decimal>())
+            .Concat((query.Lines ?? []).Select(l => new EventAmountLine(l.Component, l.Amount, l.ItemCategory))).ToList();
+        return await resolver.ResolveAsync(company.Id, query.EventCode, amounts, new EventDimensions(query.BranchId, query.PartyCategory, query.PaymentMethod), cancellationToken);
     }
 }
 

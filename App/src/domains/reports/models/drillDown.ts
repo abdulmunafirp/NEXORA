@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { many, single, toSearch, type ReportParams } from './reportParams';
 import type { ReportForm } from './reportModels';
 
@@ -37,6 +38,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function defaultDates(form: ReportForm): ReportParams {
   const period = form.periods.find((p) => p.id === form.defaultPeriodId);
   return period ? { from: period.startDate, to: period.endDate } : {};
+}
+
+/** Dates of the operational reports: the default period, or this month up to today while the company has no financial periods. */
+export function defaultOperationalDates(form: ReportForm): ReportParams {
+  const now = dayjs();
+  return { from: now.startOf('month').format('YYYY-MM-DD'), to: now.format('YYYY-MM-DD'), ...defaultDates(form) };
 }
 
 /** Year to date: the start of the financial year of today (or of the default period) up to today. */

@@ -1,0 +1,89 @@
+// Item categories of the Inventory service (InventoryMasters.md §1.7) with their pricing and tax defaults, for Sales and
+// Purchasing. Versioning: breaking changes go into a new package (nexora.inventory.v2); never renumber or reuse field numbers.
+// Service token with inventory.master.view, or a user token with it for its own organisation. Decimals as invariant strings.
+syntax = "proto3";
+
+package nexora.inventory.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Inventory.V1";
+
+service CategoryLookup {
+  // Empty category_ids = every category of the company (inactive included).
+  rpc GetCategories (GetCategoriesRequest) returns (GetCategoriesReply);
+  // Purities of the company (one metal when metal_id is set; inactive included).
+  rpc GetPurities (GetPuritiesRequest) returns (GetPuritiesReply);
+  // Stock locations with their warehouse and branch (one branch when unit_id is set; the given ids when set; inactive included).
+  rpc GetLocations (GetLocationsRequest) returns (GetLocationsReply);
+}
+
+message GetCategoriesRequest {
+  string organization_id = 1;
+  repeated string category_ids = 2;
+}
+
+message ItemCategory {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string kind = 4;
+  string metal_id = 5;
+  string metal_code = 6;
+  string purity_id = 7;
+  string purity_code = 8;
+  string purity_percent = 9;
+  string making_basis = 10;
+  string making_value = 11;
+  string wastage_percent = 12;
+  string hallmark_charge = 13;
+  bool huid_required = 14;
+  string hsn_code = 15;
+  string tax_code_id = 16;
+  bool active = 17;
+  // The main category it belongs to ("Gold"); empty when not grouped.
+  string main_category_name = 18;
+}
+
+message GetCategoriesReply {
+  repeated ItemCategory categories = 1;
+}
+
+message GetPuritiesRequest {
+  string organization_id = 1;
+  string metal_id = 2;
+}
+
+message Purity {
+  string id = 1;
+  string metal_id = 2;
+  string metal_code = 3;
+  string code = 4;
+  string name = 5;
+  string purity_percent = 6;
+  bool is_rate_basis = 7;
+  bool active = 8;
+}
+
+message GetPuritiesReply {
+  repeated Purity purities = 1;
+}
+
+message GetLocationsRequest {
+  string organization_id = 1;
+  string unit_id = 2;
+  repeated string location_ids = 3;
+}
+
+message StockLocation {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string location_type = 4;
+  string warehouse_id = 5;
+  string warehouse_name = 6;
+  string unit_id = 7;
+  bool active = 8;
+}
+
+message GetLocationsReply {
+  repeated StockLocation locations = 1;
+}

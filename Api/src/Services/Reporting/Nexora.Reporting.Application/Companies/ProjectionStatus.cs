@@ -82,7 +82,15 @@ public sealed record ProjectionStatusDto(
     long LedgerLines,
     Runs.RebuildRunDto? LastRebuild,
     Runs.ReconciliationRunDto? LastReconciliation,
-    bool Running);
+    bool Running,
+    OperationalStatusDto Operational);
+
+/// <summary>
+/// C12a (OperationalReports.md §1.5, E-C12-6): the <i>Operational data</i> card – operational status, first load, newest applied
+/// operational event, pending re-reads, the latest operational load / rebuild run, and <c>Running</c> (load or rebuild in progress).
+/// </summary>
+public sealed record OperationalStatusDto(
+    string Status, DateTimeOffset? LoadedAt, DateTimeOffset? LastEventAt, IReadOnlyList<string> PendingResyncs, Runs.RebuildRunDto? LastRun, bool Running);
 
 public static class GetProjectionStatusHandler
 {
@@ -98,7 +106,13 @@ public static class GetProjectionStatusHandler
         var freshness = company.FreshnessAt(time.GetUtcNow(), await settings.WarnSecondsAsync(company.OrganizationId, cancellationToken));
         var rebuild = await runs.LatestRebuildAsync(company.OrganizationId, cancellationToken);
         var reconciliation = await runs.LatestReconciliationAsync(company.OrganizationId, cancellationToken);
-        var names = await Runs.RunMapping.NamesAsync(users, company.OrganizationId, [rebuild?.RequestedByUserId, reconciliation?.RequestedByUserId], cancellationToken);
+        var operationalRun = await runs.LatestOperationalRunAsync(company.OrganizationId, cancellationToken);
+        var names = await Runs.RunMapping.NamesAsync(users, company.OrganizationId,
+            [rebuild?.RequestedByUserId, reconciliation?.RequestedByUserId, operationalRun?.RequestedByUserId], cancellationToken);
+        var operational = new OperationalStatusDto(
+            company.OperationalStatus, company.OperationalLoadedAt, company.OperationalLastEventAt, company.OperationalResyncKinds(),
+            operationalRun is null ? null : Runs.RunMapping.ToDto(operationalRun, names),
+            company.OperationalStatus is CompanyStatuses.Loading or CompanyStatuses.Rebuilding || operationalRun?.Status == Domain.Runs.RunStatuses.Running);
         var running = company.Status is CompanyStatuses.NotLoaded or CompanyStatuses.Loading or CompanyStatuses.Rebuilding
                       || rebuild?.Status == Domain.Runs.RunStatuses.Running || reconciliation?.Status == Domain.Runs.ReconciliationOutcomes.Running;
         var pending = new List<string>();
@@ -126,6 +140,6 @@ public static class GetProjectionStatusHandler
             company.OrganizationId, organization.Code, organization.Name, company.Status, company.LoadStartedAt, company.LoadedAt, company.LastEventAt,
             company.ReconciliationStatus, company.LastReconciledAt, company.FaultMessage, company.NextAttemptAt, pending,
             await store.CountAsync(company.OrganizationId, cancellationToken), freshness, company.LedgerLineCount,
-            rebuild is null ? null : Runs.RunMapping.ToDto(rebuild, names), reconciliation is null ? null : Runs.RunMapping.ToDto(reconciliation, names), running);
+            rebuild is null ? null : Runs.RunMapping.ToDto(rebuild, names), reconciliation is null ? null : Runs.RunMapping.ToDto(reconciliation, names), running, operational);
     }
 }

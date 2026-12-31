@@ -4,6 +4,7 @@ import { LoadError } from '@/shared/components/LoadError';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { useReportForm } from '../../hooks/useReportData';
 import type { ReportForm, ReportKey } from '../../models/reportModels';
+import { NotReady } from './ReportError';
 
 interface ReportShellProps {
   readonly report: ReportKey | 'layouts';
@@ -14,13 +15,14 @@ interface ReportShellProps {
   readonly children: (form: ReportForm) => ReactNode;
 }
 
-/** Page frame of a report screen: header with help, the parameter lists loaded once, then the screen body. */
+/** Page frame of a report screen: header with help, the parameter lists (awaited while operational data loads), then the screen body. */
 export function ReportShell({ report, title, subtitle, help, children }: ReportShellProps) {
-  const { state, reload } = useReportForm(report);
+  const { state, reload, preparing, waiting, tries } = useReportForm(report);
   const form = state.data;
   const body = () => {
-    if (state.phase === 'failed' && !form) return <LoadError error={state.error} onRetry={() => void reload()} />;
+    if (state.phase === 'failed' && !form) return <LoadError error={state.error} onRetry={reload} />;
     if (!form) return <Skeleton active paragraph={{ rows: 8 }} />;
+    if (preparing) return <NotReady waiting={waiting} tries={tries} onRetry={reload} />;
     return children(form);
   };
   const company = form ? `${form.company.code} – ${form.company.name}: ` : '';

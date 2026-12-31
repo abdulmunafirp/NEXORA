@@ -33,11 +33,35 @@ public sealed class ProjectionsController(IMessageBus bus) : ApiControllerBase
     public async Task<ActionResult<ApiResponse<RunRequestedDto>>> Rebuild([FromBody] RebuildRequest request, CancellationToken cancellationToken) =>
         AcceptedResponse(await bus.InvokeAsync<RunRequestedDto>(new RequestRebuild(request.Reason ?? string.Empty), cancellationToken));
 
+    /// <summary>
+    /// C12a: 202 with the run id; the run worker re-reads the operational feeds and removes rows the owners no longer hold (mark and sweep).
+    /// 409 while an operational load or rebuild runs, 503 while the operational data is not loaded yet.
+    /// </summary>
+    [HttpPost("operational-rebuild")]
+    [HasPermission(ReportingPermissions.ProjectionRebuild)]
+    public async Task<ActionResult<ApiResponse<RunRequestedDto>>> OperationalRebuild([FromBody] RebuildRequest request, CancellationToken cancellationToken) =>
+        AcceptedResponse(await bus.InvokeAsync<RunRequestedDto>(new Application.OperationalData.RequestOperationalRebuild(request.Reason ?? string.Empty), cancellationToken));
+
     [HttpGet("rebuild-runs")]
     [HasPermission(ReportingPermissions.ProjectionView)]
     public async Task<ActionResult<ApiResponse<PagedResult<RebuildRunDto>>>> RebuildRuns(
         [FromQuery] int pageNumber = PagingLimits.MinPageNumber, [FromQuery] int pageSize = PagingLimits.DefaultPageSize, CancellationToken cancellationToken = default) =>
         OkResponse(await bus.InvokeAsync<PagedResult<RebuildRunDto>>(new ListRebuildRuns(pageNumber, pageSize), cancellationToken));
+
+    /// <summary>
+    /// Development-only test seam (R-C4-a): holds a manual rebuild of the active company in its pause before the swap until
+    /// <c>test-release</c>. 404 unless <c>Reporting:Testing:RebuildPauseSeconds</c> is set (refused outside Development).
+    /// </summary>
+    [HttpPost("rebuild-runs/{id:guid}/test-hold")]
+    [HasPermission(ReportingPermissions.ProjectionRebuild)]
+    public async Task<ActionResult<ApiResponse<RebuildTestHoldDto>>> HoldRebuild(Guid id, CancellationToken cancellationToken) =>
+        OkResponse(await bus.InvokeAsync<RebuildTestHoldDto>(new HoldRebuildRun(id, true), cancellationToken));
+
+    /// <summary>Development-only test seam: ends the hold; the run swaps.</summary>
+    [HttpPost("rebuild-runs/{id:guid}/test-release")]
+    [HasPermission(ReportingPermissions.ProjectionRebuild)]
+    public async Task<ActionResult<ApiResponse<RebuildTestHoldDto>>> ReleaseRebuild(Guid id, CancellationToken cancellationToken) =>
+        OkResponse(await bus.InvokeAsync<RebuildTestHoldDto>(new HoldRebuildRun(id, false), cancellationToken));
 
     /// <summary>202 with the run id; 409 while a reconciliation of the company runs.</summary>
     [HttpPost("reconcile")]

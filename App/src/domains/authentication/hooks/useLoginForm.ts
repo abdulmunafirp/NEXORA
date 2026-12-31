@@ -8,6 +8,7 @@ import { useAuth } from './authContext';
 export interface LoginValues {
   readonly username: string;
   readonly password: string;
+  readonly rememberMe: boolean;
 }
 
 const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
@@ -29,12 +30,12 @@ export function useLoginForm() {
     setSubmitting(true);
     setError(null);
     try {
-      await login(values.username.trim(), values.password);
+      await login(values.username.trim(), values.password, values.rememberMe);
       void navigate(returnUrl, { replace: true });
     } catch (failure) {
       const code = errorCodeOf(failure);
       if (code === AuthErrorCodes.passwordChangeRequired) {
-        void navigate('/change-password', { state: { username: values.username.trim(), returnUrl } });
+        void navigate('/change-password', { state: { username: values.username.trim(), rememberMe: values.rememberMe, returnUrl } });
         return;
       }
       setError(FAILURE_MESSAGES[code ?? ''] ?? toUserMessage(failure));
@@ -43,5 +44,5 @@ export function useLoginForm() {
     }
   };
 
-  return { submit, submitting, error, expiredNotice };
+  return { submit, submitting, error, expiredNotice, returnUrl };
 }

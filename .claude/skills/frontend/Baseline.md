@@ -16,7 +16,7 @@ Claude must follow these requirement rules when generating or modifying ui code 
 ## Color System
 
 - Use a minimal and professional color palette:
-- Primary color: muted corporate blue `#1f4e79` (dark navigation `#163a5c`)
+- Primary color: client navy `#000916` (hover `#1f3358`); navigation on light neutral `#eceff3`
 - Secondary color: subtle neutral grey scale (canvas `#f4f6f9`, borders `#e3e8ef`, text `#1b2533` / `#5b6778`)
 - Accent color: limited and purposeful usage; status colours only (success `#2e7d4f`, warning `#b7791f`, error `#b42318`)
 - Design tokens are defined once in `App/src/shared/theme/theme.ts` (Ant Design) and `App/src/styles/index.css` (Tailwind); do not hardcode colours in components

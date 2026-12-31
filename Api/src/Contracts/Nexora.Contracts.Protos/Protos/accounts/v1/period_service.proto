@@ -48,6 +48,9 @@ message PeriodReply {
   string end_date = 8;
   // Future, Open, SoftClosed or Closed.
   string status = 9;
+  // First and last day of the period's financial year (yyyy-MM-dd; empty in ListPeriods). Used for the {FY:yy-yy} number token.
+  string year_start_date = 10;
+  string year_end_date = 11;
 }
 
 message ListPeriodsReply {

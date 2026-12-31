@@ -38,6 +38,7 @@ app.MapControllers();
 app.MapGrpcService<AccountLookupGrpcService>();
 app.MapGrpcService<PeriodGrpcService>();
 app.MapGrpcService<MappingResolverGrpcService>();
+app.MapGrpcService<TaxGrpcService>();
 app.MapNexoraDeadLetterEndpoints();
 
 // JasperFx command line: plain start by default; 'codegen write' pre-generates Wolverine handler code (Dockerfile).

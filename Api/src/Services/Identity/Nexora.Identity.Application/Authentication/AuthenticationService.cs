@@ -18,8 +18,11 @@ namespace Nexora.Identity.Application.Authentication;
 /// <param name="SessionId">Token <c>sid</c>.</param>
 public sealed record AuthenticatedCaller(Guid UserId, Guid SessionId);
 
-/// <summary>Change-password input. <see cref="Username"/> is used only in the forced (unauthenticated) flow.</summary>
-public sealed record ChangePasswordInput(string? Username, string CurrentPassword, string NewPassword, string ConfirmPassword);
+/// <summary>
+/// Change-password input. <see cref="Username"/> and <see cref="RememberMe"/> are used only in the forced
+/// (unauthenticated) flow, which signs the user in.
+/// </summary>
+public sealed record ChangePasswordInput(string? Username, string CurrentPassword, string NewPassword, string ConfirmPassword, bool RememberMe = false);
 
 /// <summary>
 /// Login, refresh, logout and change password (IdentityAndAuthentication.md §1.4–§1.8). Called directly by the API
@@ -47,8 +50,8 @@ public sealed partial class AuthenticationService(
 
     private DateTimeOffset Now => timeProvider.GetUtcNow();
 
-    /// <summary>Forms login (§1.4).</summary>
-    public async Task<AuthOutcome> LoginAsync(string username, string password, CancellationToken cancellationToken)
+    /// <summary>Forms login (§1.4). <paramref name="rememberMe"/> starts a session with the longer lifetimes (§1.5).</summary>
+    public async Task<AuthOutcome> LoginAsync(string username, string password, bool rememberMe, CancellationToken cancellationToken)
     {
         var name = IdentityUser.NormaliseUsername(username);
         var check = await CheckCredentialsAsync(name, password, cancellationToken);
@@ -66,7 +69,7 @@ public sealed partial class AuthenticationService(
             return AuthOutcome.Fail(403, AuthErrors.PasswordChangeRequired, AuthErrors.PasswordChangeRequiredMessage);
         }
 
-        return await CompleteSignInAsync(user, name, cancellationToken);
+        return await CompleteSignInAsync(user, name, rememberMe, cancellationToken);
     }
 
     /// <summary>Refresh-token rotation with reuse detection (§1.5).</summary>
@@ -92,7 +95,7 @@ public sealed partial class AuthenticationService(
         }
 
         var (value, hash) = RefreshTokenValues.Create();
-        var successor = RefreshToken.Issue(session.Id, hash, now, session.Extend(now, _settings.SessionIdleLifetime));
+        var successor = RefreshToken.Issue(session.Id, hash, now, session.Extend(now, IdleLifetimeOf(session)));
         token.ConsumeFor(successor, now);
         store.Add(successor);
         try
@@ -165,7 +168,7 @@ public sealed partial class AuthenticationService(
     /// first-time setup account while it has none (TemporarySetupAccount.md): it gets a setup session (organisation
     /// <see cref="Guid.Empty"/>, token without <c>org</c>, with <c>nexora_setup</c>) that only the setup API accepts.
     /// </summary>
-    private async Task<AuthOutcome> CompleteSignInAsync(IdentityUser user, string attemptedName, CancellationToken cancellationToken)
+    private async Task<AuthOutcome> CompleteSignInAsync(IdentityUser user, string attemptedName, bool rememberMe, CancellationToken cancellationToken)
     {
         Guid organizationId;
         if (user.LoginOrganization() is { } assigned)
@@ -183,8 +186,16 @@ public sealed partial class AuthenticationService(
 
         var setupSession = organizationId == Guid.Empty;
         Guid? auditOrganizationId = setupSession ? null : organizationId;
+        var remembered = rememberMe && !setupSession; // the setup account always gets the standard, short session
         var now = Now;
-        var session = UserSession.Start(user.Id, organizationId, now, _settings.SessionIdleLifetime, _settings.SessionAbsoluteLifetime, client.ClientIp, client.UserAgent);
+        var session = UserSession.Start(
+            user.Id,
+            organizationId,
+            now,
+            remembered ? _settings.RememberedSessionIdleLifetime : _settings.SessionIdleLifetime,
+            remembered ? _settings.RememberedSessionAbsoluteLifetime : _settings.SessionAbsoluteLifetime,
+            client.ClientIp,
+            client.UserAgent);
         var (value, hash) = RefreshTokenValues.Create();
         var refresh = RefreshToken.Issue(session.Id, hash, now, session.IdleExpiresAt);
         store.Add(session);
@@ -197,6 +208,11 @@ public sealed partial class AuthenticationService(
             metadata["setupSession"] = true;
         }
 
+        if (remembered)
+        {
+            metadata["rememberMe"] = true;
+        }
+
         await AuditAsync(AuthAuditActions.LoginSucceeded, AuditOutcomes.Succeeded, $"User '{user.Username}' logged in.", user.Id, auditOrganizationId, metadata, cancellationToken);
         await publisher.PublishAsync(new UserLoginRecordedV1(user.Id, now) { UserId = user.Id.ToString(), OrganizationId = auditOrganizationId });
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -204,6 +220,10 @@ public sealed partial class AuthenticationService(
         var access = tokens.Issue(user, session, now);
         return AuthOutcome.Ok(new SignIn(access.Token, access.ExpiresIn, value, refresh.ExpiresAt));
     }
+
+    /// <summary>The idle window a refresh gives this session: the longer one for a "Remember me" sign-in (§1.5).</summary>
+    private TimeSpan IdleLifetimeOf(UserSession session) =>
+        session.IsRemembered(_settings.SessionAbsoluteLifetime) ? _settings.RememberedSessionIdleLifetime : _settings.SessionIdleLifetime;
 
     /// <summary>Revokes the session and every refresh token in it.</summary>
     private async Task<bool> RevokeSessionAsync(UserSession session, string reason, CancellationToken cancellationToken)

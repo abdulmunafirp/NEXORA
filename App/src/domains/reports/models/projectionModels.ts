@@ -21,7 +21,8 @@ export interface Freshness {
 
 export interface RebuildRun {
   readonly id: string;
-  readonly kind: 'InitialLoad' | 'Manual' | 'Upgrade';
+  /** Ledger runs (InitialLoad, Manual, Upgrade) and the C12a operational runs (OperationalLoad, OperationalRebuild). */
+  readonly kind: 'InitialLoad' | 'Manual' | 'Upgrade' | 'OperationalLoad' | 'OperationalRebuild';
   readonly status: 'Running' | 'Completed' | 'Failed';
   readonly reason: string | null;
   readonly requestedByName: string | null;
@@ -82,6 +83,19 @@ export interface ProjectionStatus {
   readonly lastRebuild: RebuildRun | null;
   readonly lastReconciliation: ReconciliationRun | null;
   /** A load or run is in progress: the screen refreshes every few seconds. */
+  readonly running: boolean;
+  /** Operational data (projected Sales / Purchasing documents and orders; OperationalReports.md §1.3). */
+  readonly operational: OperationalDataStatus;
+}
+
+/** Load state of the operational data: loaded lazily on the first operational report, kept by the owners' events. */
+export interface OperationalDataStatus {
+  readonly status: CompanyStatus;
+  readonly loadedAt: string | null;
+  readonly lastEventAt: string | null;
+  /** Record kinds waiting to be read again after a reconciliation difference. */
+  readonly pendingResyncs: readonly string[];
+  readonly lastRun: RebuildRun | null;
   readonly running: boolean;
 }
 

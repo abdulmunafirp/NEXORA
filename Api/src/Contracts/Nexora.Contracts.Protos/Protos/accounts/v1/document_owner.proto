@@ -12,6 +12,9 @@ service DocumentOwner {
   // Answers allowed = false with a reason when the owner is unknown / outside the scope (not_found) or the action is
   // not permitted (forbidden, status). Never an error for a business refusal.
   rpc CheckAccess (CheckAccessRequest) returns (CheckAccessReply);
+  // Which of the owners the caller may view (thumbnails of a list in one call). Only for services whose owners carry images
+  // (Inventory); the others answer Unimplemented. Unknown owners and a missing permission are simply left out.
+  rpc FilterViewable (FilterViewableRequest) returns (FilterViewableReply);
 }
 
 message CheckAccessRequest {
@@ -20,6 +23,15 @@ message CheckAccessRequest {
   string owner_id = 2;
   // "View", "Attach" or "Remove".
   string action = 3;
+}
+
+message FilterViewableRequest {
+  string owner_type = 1;
+  repeated string owner_ids = 2;
+}
+
+message FilterViewableReply {
+  repeated string viewable_ids = 1;
 }
 
 message CheckAccessReply {

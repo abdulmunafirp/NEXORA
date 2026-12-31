@@ -7,6 +7,7 @@ using Nexora.BuildingBlocks.Application.Abstractions;
 using Nexora.BuildingBlocks.Application.Auditing;
 using Nexora.Reporting.Application.Companies;
 using Nexora.Reporting.Application.Ledger;
+using Nexora.Reporting.Application.Runs;
 using Nexora.Reporting.Domain.Companies;
 using Nexora.Reporting.Domain.Runs;
 using Nexora.Reporting.Infrastructure.Persistence;
@@ -30,7 +31,7 @@ namespace Nexora.Reporting.Infrastructure.Projections;
 /// </summary>
 public sealed partial class RebuildRunner(
     ReportingDbContext context, IAccountingSource source, IAuditPublisher audit, IUnitOfWork unitOfWork, TimeProvider time,
-    IOptions<ReportingOptions> options, ILogger<RebuildRunner> logger)
+    IOptions<ReportingOptions> options, IRebuildTestHold testHold, ILogger<RebuildRunner> logger)
 {
     /// <summary>Executes a run that is <c>Running</c> and claimed; returns null on success, otherwise the failure message.</summary>
     public async Task<string?> ExecuteAsync(Guid runId, CancellationToken cancellationToken)
@@ -49,9 +50,10 @@ public sealed partial class RebuildRunner(
             var (entries, items) = await CopyAsync(run, cancellationToken);
             if (options.Value.Testing.RebuildPauseSeconds > 0 && run.Kind == RebuildKinds.Manual)
             {
-                // Development-only test seam (Q4): postings made now must survive the swap (RB-02).
+                // Development-only test seam (Q4): postings made now must survive the swap (RB-02); a test may hold the run
+                // until its set-up is done (R-C4-a).
                 LogPause(logger, runId, options.Value.Testing.RebuildPauseSeconds);
-                await Task.Delay(TimeSpan.FromSeconds(options.Value.Testing.RebuildPauseSeconds), cancellationToken);
+                await testHold.PauseAsync(runId, cancellationToken);
             }
 
             await SwapAsync(run, entries, items, cancellationToken);

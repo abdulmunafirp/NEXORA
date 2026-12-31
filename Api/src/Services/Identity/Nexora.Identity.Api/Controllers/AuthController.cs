@@ -9,17 +9,19 @@ using Nexora.Identity.Application.Authentication;
 
 namespace Nexora.Identity.Api.Controllers;
 
-/// <summary>Login request (§1.4). Never logged.</summary>
+/// <summary>Login request (§1.4). <c>RememberMe</c> is optional: a longer session (§1.5). Never logged.</summary>
 public sealed record LoginRequest(
     [Required, StringLength(100, MinimumLength = 1)] string Username,
-    [Required, StringLength(256, MinimumLength = 1)] string Password);
+    [Required, StringLength(256, MinimumLength = 1)] string Password,
+    bool RememberMe = false);
 
-/// <summary>Change-password request (§1.8). <c>Username</c> is only read in the forced (unauthenticated) flow.</summary>
+/// <summary>Change-password request (§1.8). <c>Username</c> and <c>RememberMe</c> are only read in the forced (unauthenticated) flow.</summary>
 public sealed record ChangePasswordRequest(
     [StringLength(100)] string? Username,
     [Required, StringLength(256, MinimumLength = 1)] string CurrentPassword,
     [Required, StringLength(256, MinimumLength = 1)] string NewPassword,
-    [Required, StringLength(256, MinimumLength = 1)] string ConfirmPassword);
+    [Required, StringLength(256, MinimumLength = 1)] string ConfirmPassword,
+    bool RememberMe = false);
 
 /// <summary>Phase 3 C8: forgot-password request (username or email). Never logged.</summary>
 public sealed record ForgotPasswordRequest([StringLength(320)] string? UsernameOrEmail);
@@ -55,7 +57,7 @@ public sealed class AuthController(AuthenticationService authentication, IOption
     [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken) =>
-        ToResponse(await authentication.LoginAsync(request.Username, request.Password, cancellationToken));
+        ToResponse(await authentication.LoginAsync(request.Username, request.Password, request.RememberMe, cancellationToken));
 
     [HttpPost("refresh")]
     [ProducesResponseType<ApiResponse<TokenResponse>>(StatusCodes.Status200OK)]
@@ -125,7 +127,7 @@ public sealed class AuthController(AuthenticationService authentication, IOption
             return BadRequest(ApiResponse.Fail(400, "One or more validation errors occurred.", [new ApiError("invalid_request", "The username is required.", "username")]));
         }
 
-        var input = new ChangePasswordInput(request.Username, request.CurrentPassword, request.NewPassword, request.ConfirmPassword);
+        var input = new ChangePasswordInput(request.Username, request.CurrentPassword, request.NewPassword, request.ConfirmPassword, request.RememberMe);
         return ToResponse(await authentication.ChangePasswordAsync(input, caller, cancellationToken));
     }
 

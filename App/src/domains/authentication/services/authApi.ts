@@ -19,8 +19,8 @@ function authOptions(body?: unknown, accessToken?: string | null): RequestOption
   };
 }
 
-export function login(username: string, password: string): Promise<TokenResponseDto> {
-  return requestData<TokenResponseDto>('/api/auth/login', authOptions({ username, password }));
+export function login(username: string, password: string, rememberMe: boolean): Promise<TokenResponseDto> {
+  return requestData<TokenResponseDto>('/api/auth/login', authOptions({ username, password, rememberMe }));
 }
 
 export function refresh(): Promise<TokenResponseDto> {

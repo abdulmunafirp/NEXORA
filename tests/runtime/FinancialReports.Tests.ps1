@@ -43,7 +43,7 @@ function New-FrUser([string] $Company, [string] $Name, [string[]] $Permissions) 
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_FR_$($frTag)_$Name".ToUpper(); name = "RT reports $frTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -244,7 +244,7 @@ Invoke-TestCase 'FR-00' 'Set-up: company A (branches B1 / B2, IFRS chart, FY2026
     if ($feb.status -ne 'Open') { Assert-Equal 200 (Invoke-FrAs $fr.Clerk POST "$GatewayUrl/api/v1/accounts/periods/$($feb.id)/open" @{ rowVersion = [int64]$feb.rowVersion }).Code 'February opened' }
     $fr.Jan = (Get-FrPeriod 'Jan 2026').id; $fr.Feb = $feb.id
     foreach ($a in @(@('Cash', '1111'), @('Bank', '1112'), @('Receivable', '1121'), @('Capital', '3100'), @('Sales', '4100'), @('Rent', '6200'), @('Utilities', '6300'))) { $fr[$a[0]] = Get-FrAccount $a[1] }
-    $c = Invoke-FrAs $fr.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "C-$frTag"; name = 'RT reports customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $fr.Receivable }
+    $c = New-RtParty $fr.Clerk @{ code = "C-$frTag"; name = 'RT reports customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $fr.Receivable }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $fr.Customer = $c.Json.data.id
     Invoke-FrJournal @((New-FrLine $fr.Bank 1000 0 $fr.B1), (New-FrLine $fr.Capital 0 1000 $fr.B1)) '2026-01-05' $fr.B1 | Out-Null
@@ -487,8 +487,13 @@ Invoke-TestCase 'FR-26' 'Consistency during a rebuild: reports requested while a
     $baseline = Get-FrStable (Invoke-FrAs $fr.Clerk GET $tb)
     $r = Invoke-FrAs $fr.Clerk POST "$frApi/projections/rebuild" @{ reason = 'RT reports during a rebuild' }
     Assert-Equal 202 $r.Code "rebuild requested ($($r.Body))"
-    Wait-Until { @((Get-ServiceLog 'reporting') -match "Rebuild run $($r.Json.data.runId): Development test pause").Count -ge 1 } 60 'rebuild paused before its swap'
+    $run = $r.Json.data.runId
+    # R-C4-a: held in the Development pause until the report has been read, however long that takes under load.
+    Assert-Equal 200 (Invoke-FrAs $fr.Clerk POST "$frApi/projections/rebuild-runs/$run/test-hold").Code 'rebuild held in its test pause'
+    Wait-Until { @((Get-ServiceLog 'reporting') -match "Rebuild run ${run}: Development test pause").Count -ge 1 } 60 'rebuild paused before its swap'
     Assert-Equal $baseline (Get-FrStable (Invoke-FrAs $fr.Clerk GET $tb)) 'during the rebuild'
+    Assert-Equal 'Running' (Get-FrScalar "select status from reporting.rebuild_runs where id = '$run';") 'the report was read before the swap'
+    Assert-Equal 200 (Invoke-FrAs $fr.Clerk POST "$frApi/projections/rebuild-runs/$run/test-release").Code 'rebuild released'
     Assert-Equal 'Completed' (Wait-FrRun 'rebuild_runs' $r.Json.data.runId @('Completed', 'Failed')) 'rebuild completed'
     Assert-Equal $baseline (Get-FrStable (Invoke-FrAs $fr.Clerk GET $tb)) 'after the swap'
 }

@@ -96,7 +96,8 @@ Invoke-TestCase 'AZ-02' '/api/v1/me/permissions: the System Administrator gets e
     # owners (Audit, Configuration, Notification since Phase 3 C7) register asynchronously, so the expectation follows the catalogue state.
     $expected = @('administration.organizations', 'administration.users', 'administration.roles')
     foreach ($item in @(@('administration.audit-log', 'audit.record.view'), @('administration.settings', 'config.setting.view'), @('administration.menu', 'admin.menu.configure'),
-            @('administration.notification-templates', 'notification.template.view'), @('administration.email-log', 'notification.delivery.view'))) {
+            @('administration.notification-templates', 'notification.template.view'), @('administration.email-log', 'notification.delivery.view'),
+            @('administration.party-migration', 'parties.migration.run'))) {
         if ((Get-AzScalar "select count(*) from useradmin.permissions where key = '$($item[1])' and active;") -eq '1') { $expected += $item[0] }
     }
     Assert-Equal ($expected -join ',') (($admin.children | ForEach-Object code) -join ',') 'Administration sub-menu in order'

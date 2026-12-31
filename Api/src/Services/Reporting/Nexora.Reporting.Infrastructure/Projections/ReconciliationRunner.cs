@@ -1,4 +1,8 @@
 using System.Data.Common;
+using System.Globalization;
+using Nexora.BuildingBlocks.Application.Reporting;
+using Nexora.Reporting.Application.OperationalData;
+using Nexora.Reporting.Domain.Operational;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -23,7 +27,7 @@ namespace Nexora.Reporting.Infrastructure.Projections;
 /// </summary>
 public sealed partial class ReconciliationRunner(
     ReportingDbContext context, IAccountingSource source, IOrganizationSource organizationSource, IAuditPublisher audit, IUnitOfWork unitOfWork, TimeProvider time,
-    IOptions<ReportingOptions> options, ILogger<ReconciliationRunner> logger)
+    IOptions<ReportingOptions> options, ILogger<ReconciliationRunner> logger, IOperationalFeeds operationalFeeds, OperationalLoader operationalLoader)
 {
     /// <summary>Executes a claimed <c>Running</c> run.</summary>
     public async Task ExecuteAsync(Guid runId, CancellationToken cancellationToken)
@@ -82,6 +86,14 @@ public sealed partial class ReconciliationRunner(
                 company.RequestOrganizationSync(now);
             }
 
+            // C12a (R24): persistent operational drift requests the re-read of the affected record kinds (upsert only); rows held only in
+            // Reporting stay reported until an operational rebuild removes them.
+            var operationalKinds = resyncs.Where(r => r.StartsWith(Resyncs.OperationalPrefix, StringComparison.Ordinal)).Select(r => r[Resyncs.OperationalPrefix.Length..]).ToList();
+            if (operationalKinds.Count > 0)
+            {
+                company.RequestOperationalResync(operationalKinds, now);
+            }
+
             if (resyncs.Count > 0)
             {
                 LogResync(logger, run.OrganizationId, string.Join(", ", resyncs.Order(StringComparer.Ordinal)), run.Id);
@@ -104,7 +116,17 @@ public sealed partial class ReconciliationRunner(
         {
             await FailAsync(runId, ex.Message, cancellationToken);
         }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // C13 (E-C13-3): any other failure ends the run Failed instead of leaving it Running until a restart (the one-Running index
+            // would refuse every later run of the company). The reason names the exception type only, never data values.
+            LogUnexpected(logger, ex, run.OrganizationId, runId);
+            await FailAsync(runId, $"{UnexpectedFailure}: The reconciliation failed ({ex.GetType().Name}); no difference was recorded.", cancellationToken);
+        }
     }
+
+    /// <summary>Reason code of a run stopped by an error other than an unavailable dependency (C13).</summary>
+    public const string UnexpectedFailure = "reconciliation.unexpected_error";
 
     /// <summary>The Engine could not answer (or the service restarted): the run fails, no drift is claimed, the company status stays.</summary>
     public async Task FailAsync(Guid runId, string message, CancellationToken cancellationToken)
@@ -197,7 +219,8 @@ public sealed partial class ReconciliationRunner(
 
         var allocationKeys = await CompareAllocationsAsync(organizationId, differences, cancellationToken);
         var referenceKeys = await CompareReferenceAsync(organizationId, differences, cancellationToken);
-        var keysCompared = engine.Keys.Union(reporting.Keys).Count() + engineById.Keys.Union(reportingById.Keys).Count() + 1 + referenceKeys + allocationKeys;
+        var operationalKeys = await CompareOperationalAsync(organizationId, differences, cancellationToken);
+        var keysCompared = engine.Keys.Union(reporting.Keys).Count() + engineById.Keys.Union(reportingById.Keys).Count() + 1 + referenceKeys + allocationKeys + operationalKeys;
         return new Comparison(keysCompared, differences, head.EntryCount, reportingCount);
     }
 
@@ -418,6 +441,86 @@ public sealed partial class ReconciliationRunner(
         return sourceIds.Union(stored.Keys).Count();
     }
 
+    /// <summary>
+    /// C12a (OperationalReports.md §1.5, R24): for a company whose operational data is <c>Live</c>, the projection's aggregates against the
+    /// owners' <c>ReportingFeed.GetTotals</c> – documents per type and branch (count, Σ taxable, Σ tax, Σ total), orders per status and branch
+    /// (count, Σ advance held, Σ snapshot version). The tax-region names are re-read too. An owner outage fails the run (no drift claimed).
+    /// </summary>
+    private async Task<int> CompareOperationalAsync(Guid organizationId, List<Difference> differences, CancellationToken cancellationToken)
+    {
+        var status = await context.Companies.AsNoTracking().Where(c => c.OrganizationId == organizationId).Select(c => c.OperationalStatus).FirstOrDefaultAsync(cancellationToken);
+        if (status != CompanyStatuses.Live)
+        {
+            return 0;
+        }
+
+        await operationalLoader.RefreshTaxRegionsAsync(organizationId, cancellationToken);
+        var keys = 0;
+        keys += await CompareKindAsync(organizationId, OperationalRecordKinds.SalesDocuments, DifferenceKinds.OperationalDocument, ["taxable", "tax", "total"], """
+            SELECT document_type || '|' || unit_id, count(*), sum(taxable), sum(cgst + sgst + utgst + igst + cess), sum(total)
+            FROM reporting.sales_documents WHERE organization_id = @org GROUP BY document_type, unit_id
+            """, differences, cancellationToken);
+        keys += await CompareKindAsync(organizationId, OperationalRecordKinds.PurchaseDocuments, DifferenceKinds.OperationalDocument, ["taxable", "tax", "total"], """
+            SELECT document_type || '|' || unit_id, count(*), sum(taxable), sum(tax), sum(total)
+            FROM reporting.purchase_documents WHERE organization_id = @org GROUP BY document_type, unit_id
+            """, differences, cancellationToken);
+        keys += await CompareKindAsync(organizationId, OperationalRecordKinds.SalesOrders, DifferenceKinds.OperationalOrder, ["advance held", "snapshot versions", null], """
+            SELECT status || '|' || unit_id, count(*), sum(advance_held), sum(snapshot_version)::numeric, 0::numeric
+            FROM reporting.sales_orders WHERE organization_id = @org GROUP BY status, unit_id
+            """, differences, cancellationToken);
+
+        // C12b: on-hand stock per branch, location, category and purity (pieces, gross, net, fine, value) as Inventory's Stock → Summary, plus the
+        // movement count; karigar balances per branch, karigar and metal; active rates per purity.
+        keys += await CompareKindAsync(organizationId, OperationalRecordKinds.StockMovements, DifferenceKinds.OperationalStock, ["gross", "net", "fine", "value"],
+            Reports.StockOnHandSql.Reconciliation, differences, cancellationToken);
+        keys += await CompareKindAsync(organizationId, OperationalRecordKinds.KarigarEntries, DifferenceKinds.KarigarMetal, ["fine balance", "owed fine", "owed value"], """
+            SELECT unit_id::text || '|' || party_id::text || '|' || metal_id::text, count(*), sum(debit_weight - credit_weight),
+                   GREATEST(-sum(debit_weight - credit_weight), 0), sum(owed_value_change)
+            FROM reporting.karigar_metal_entries WHERE organization_id = @org GROUP BY unit_id, party_id, metal_id
+            """, differences, cancellationToken);
+        keys += await CompareKindAsync(organizationId, OperationalRecordKinds.BoardRates, DifferenceKinds.BoardRate, ["rates"], """
+            SELECT purity_id::text, count(*), sum(rate_per_gram) FROM reporting.board_rates WHERE organization_id = @org GROUP BY purity_id
+            """, differences, cancellationToken);
+        return keys;
+    }
+
+    private async Task<int> CompareKindAsync(
+        Guid organizationId, string kind, string differenceKind, string?[] fields, string sql, List<Difference> differences, CancellationToken cancellationToken)
+    {
+        var owner = IOperationalFeeds.OwnerOf(kind);
+        var theirs = (await operationalFeeds.TotalsAsync(kind, organizationId, cancellationToken)).ToDictionary(t => t.Key, StringComparer.Ordinal);
+        // The SQL answers key, count and one value per field (C12b: any number of fields).
+        var mine = (await ReadAsync(organizationId, sql, r => new FeedTotalRow(r.GetString(0), r.GetInt64(1), [.. fields.Select((_, i) => r.GetDecimal(i + 2))]), cancellationToken))
+            .ToDictionary(t => t.Key, StringComparer.Ordinal);
+        foreach (var key in theirs.Keys.Union(mine.Keys).Order(StringComparer.Ordinal))
+        {
+            var t = theirs.GetValueOrDefault(key);
+            var m = mine.GetValueOrDefault(key);
+            var parts = key.Split('|');
+            Guid? unit = parts.Length > 1 && Guid.TryParse(parts[1], out var u) ? u : null;
+            var label = $"{kind} {parts[0]}";
+            void Add(string field, decimal reporting, decimal ownerValue) =>
+                differences.Add(new Difference($"OP:{kind}:{key}:{field}", (run, seq) => ReconciliationDifference.Operational(run, seq, differenceKind, unit, reporting, ownerValue,
+                    $"{label}: {field} {reporting.ToString("0.####", CultureInfo.InvariantCulture)} in Reporting, {ownerValue.ToString("0.####", CultureInfo.InvariantCulture)} in {owner}."),
+                    Resyncs.OperationalPrefix + kind));
+            if ((m?.Count ?? 0) != (t?.Count ?? 0))
+            {
+                Add("count", m?.Count ?? 0, t?.Count ?? 0);
+            }
+
+            for (var i = 0; i < fields.Length; i++)
+            {
+                var (reporting, ownerValue) = (m?.Values.ElementAtOrDefault(i) ?? 0m, t?.Values.ElementAtOrDefault(i) ?? 0m);
+                if (fields[i] is { } field && reporting != ownerValue)
+                {
+                    Add(field, reporting, ownerValue);
+                }
+            }
+        }
+
+        return theirs.Keys.Union(mine.Keys).Count();
+    }
+
     /// <summary>Names of the fields whose stored value differs from the owning service's value.</summary>
     private static List<string> Changed(params (string Field, object? Mine, object? Theirs)[] fields) =>
         fields.Where(f => !Equals(f.Mine, f.Theirs)).Select(f => f.Field).ToList();
@@ -429,6 +532,9 @@ public sealed partial class ReconciliationRunner(
         public const string Calendar = "calendar";
         public const string Parties = "parties";
         public const string Organizations = "organizations";
+
+        /// <summary>C12a: prefix of an operational re-read (followed by the record kind).</summary>
+        public const string OperationalPrefix = "op:";
     }
 
     private async Task<List<T>> ReadAsync<T>(Guid organizationId, string sql, Func<DbDataReader, T> map, CancellationToken cancellationToken)
@@ -468,6 +574,9 @@ public sealed partial class ReconciliationRunner(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reporting reconciliation of company {CompanyId} could not run: {Reason}")]
     private static partial void LogFailed(ILogger logger, Guid companyId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Reporting reconciliation of company {CompanyId} failed unexpectedly (run {RunId}).")]
+    private static partial void LogUnexpected(ILogger logger, Exception exception, Guid companyId, Guid runId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reporting reference drift for company {CompanyId}: re-read requested ({Resyncs}) by reconciliation run {RunId}.")]
     private static partial void LogResync(ILogger logger, Guid companyId, string resyncs, Guid runId);

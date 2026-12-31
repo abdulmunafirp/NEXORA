@@ -8,12 +8,15 @@ using Nexora.AccountingConfig.Application.Calendar;
 using Nexora.AccountingConfig.Application.Chart;
 using Nexora.AccountingConfig.Application.Events;
 using Nexora.AccountingConfig.Application.Organizations;
+using Nexora.AccountingConfig.Application.Tax;
 using Nexora.AccountingConfig.Domain.Organizations;
 using Nexora.AccountingConfig.Infrastructure.Chart;
 using Nexora.AccountingConfig.Infrastructure.Events;
 using Nexora.AccountingConfig.Infrastructure.Persistence;
+using Nexora.AccountingConfig.Infrastructure.Tax;
 using Nexora.BuildingBlocks.Application.Exceptions;
 using Nexora.BuildingBlocks.Infrastructure;
+using Nexora.BuildingBlocks.Infrastructure.Persistence;
 using Nexora.BuildingBlocks.Infrastructure.Settings;
 using Nexora.BuildingBlocks.Infrastructure.Users;
 using Nexora.BuildingBlocks.Messaging;
@@ -179,6 +182,33 @@ public static class DependencyInjection
         builder.Services.AddScoped<EventMappingRules>();
         builder.Services.AddScoped<EventResolver>();
         builder.Services.AddHostedService<EventDefinitionLoader>();
+
+        // Mapping sets (Phase 4 C11a, OperationalAccountingEvents.md §2): seeded templates, preview and apply.
+        builder.Services.AddOptions<MappingSetOptions>().Bind(builder.Configuration.GetSection(MappingSetOptions.SectionName));
+        builder.Services.AddScoped<IMappingSetRepository, MappingSetRepository>();
+        builder.Services.AddScoped<MappingSetTemplateRegistrar>();
+        builder.Services.AddScoped<MappingSetPlanner>();
+        builder.Services.AddScoped<MappingSetWriter>();
+        builder.Services.AddHostedService<MappingSetTemplateLoader>();
+
+        // Tax regions (Phase 4 C1, TaxConfiguration.md §1.1): seeded from the data file after the migrations.
+        builder.Services.AddOptions<TaxOptions>().Bind(builder.Configuration.GetSection(TaxOptions.SectionName));
+        builder.Services.AddScoped<ITaxRegionRepository, TaxRegionRepository>();
+        builder.Services.AddScoped<IDataSeeder<AccountingConfigDbContext>, TaxRegionSeeder>();
+
+        // Tax configuration (Phase 4 C2, TaxConfiguration.md §1.2–§1.6): registrations, codes, rates, HSN / SAC, Resolve.
+        builder.Services.AddOptions<TaxOptions>()
+            .Validate(o => o.CacheMinutes is >= 1 and <= 1440 && o.CacheTimeoutMilliseconds is >= 50 and <= 10000 && o.TemplateFiles.Count > 0,
+                "Tax: CacheMinutes 1-1440, CacheTimeoutMilliseconds 50-10000, at least one TemplateFiles entry.")
+            .ValidateOnStart();
+        builder.Services.AddScoped<ITaxRepository, TaxRepository>();
+        builder.Services.AddScoped<ITaxSettings, RequestTaxSettings>();
+        builder.Services.AddScoped<ITaxCache, TaxRedisCache>();
+        builder.Services.AddScoped<ITaxTemplateSource, JsonTaxTemplateSource>();
+        builder.Services.AddScoped<TaxConfigurationReader>();
+        builder.Services.AddScoped<TaxUnitChain>();
+        builder.Services.AddScoped<TaxRegistrationRules>();
+        builder.Services.AddScoped<TaxCodeRules>();
         return builder;
     }
 }

@@ -44,6 +44,10 @@ public static class ReportFamilies
         ["journal-register"] = "registers", ["voucher-register"] = "registers", ["transaction-summary"] = "registers",
         ["receivable-ageing"] = "receivables", ["receivable-statement"] = "receivables",
         ["payable-ageing"] = "payables", ["payable-statement"] = "payables",
+        // C12a (OperationalReports.md §4.1).
+        ["sales-register"] = "sales", ["order-book"] = "sales", ["purchase-register"] = "purchases", ["gst-summary"] = "gst",
+        // C12b.
+        ["stock-summary"] = "stock", ["stock-ledger"] = "stock", ["board-rate-history"] = "stock", ["karigar-metal"] = "purchases",
     };
 
     public static string? Of(string report) => Family.GetValueOrDefault(report);

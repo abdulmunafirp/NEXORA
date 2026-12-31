@@ -43,7 +43,8 @@ export const vouchersHelp: ScreenHelp = {
   ],
   related: [
     { path: '/accounts/bank-accounts', label: 'Bank and cash accounts' },
-    { path: '/accounts/parties', label: 'Customers and suppliers' },
+    { path: '/masters/customers', label: 'Customers' },
+    { path: '/masters/suppliers', label: 'Suppliers and karigars' },
     { path: '/accounts/approval-rules', label: 'Approval rules' },
     { path: '/accounts/journals', label: 'Journals' },
   ],

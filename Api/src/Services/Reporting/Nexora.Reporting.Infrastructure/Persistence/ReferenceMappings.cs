@@ -14,6 +14,7 @@ internal sealed class ReportingCompanyConfiguration : IEntityTypeConfiguration<R
         {
             t.HasCheckConstraint("ck_reporting_companies_status", $"status IN ({List(CompanyStatuses.All)})");
             t.HasCheckConstraint("ck_reporting_companies_reconciliation_status", $"reconciliation_status IN ({List(ReconciliationStatuses.All)})");
+            t.HasCheckConstraint("ck_reporting_companies_operational_status", $"operational_status IN ({List(CompanyStatuses.All)})");
         });
         builder.HasKey(c => c.OrganizationId);
         builder.Property(c => c.OrganizationId).ValueGeneratedNever();
@@ -22,6 +23,9 @@ internal sealed class ReportingCompanyConfiguration : IEntityTypeConfiguration<R
         builder.Property(c => c.FaultMessage).HasMaxLength(ReportingCompany.FaultMessageMaxLength);
         builder.Property(c => c.LedgerLineCount).HasDefaultValue(0L);
         builder.Property(c => c.EngineLineCount);
+        // C12a (Phase4_Database_Design.md §26.1).
+        builder.Property(c => c.OperationalStatus).HasMaxLength(20).IsRequired().HasDefaultValue(CompanyStatuses.NotLoaded).HasSentinel(CompanyStatuses.NotLoaded);
+        builder.Property(c => c.OperationalResyncRequested).HasMaxLength(ReportingCompany.OperationalResyncMaxLength);
         // No optimistic row version (C2 D7): the ledger counters are changed by atomic SQL on every posting; status changes
         // happen under the sync worker's row lock and EF updates only changed columns.
     }

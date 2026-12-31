@@ -72,6 +72,12 @@ public sealed class UserSession : AggregateRoot<Guid>
     /// <summary>Not revoked, not idle-expired and within its absolute lifetime.</summary>
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && IdleExpiresAt > now && AbsoluteExpiresAt > now;
 
+    /// <summary>
+    /// Started with a longer absolute lifetime than <paramref name="standardLifetime"/>: a "Remember me" sign-in. The
+    /// lifetime fixed at the login is the record of that choice.
+    /// </summary>
+    public bool IsRemembered(TimeSpan standardLifetime) => AbsoluteExpiresAt - CreatedAt > standardLifetime;
+
     /// <summary>A refresh extends the idle window, capped at the absolute expiry. Returns the new idle expiry.</summary>
     public DateTimeOffset Extend(DateTimeOffset now, TimeSpan idleLifetime)
     {

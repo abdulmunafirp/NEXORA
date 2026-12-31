@@ -3,12 +3,13 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { RequireAuth } from '@/domains/authentication/components/RequireAuth';
 import { RequirePermission } from '@/domains/authentication/components/RequirePermission';
+import { PublicLanding } from '@/domains/landing/components/PublicLanding';
 import { RequireSetupSession } from '@/domains/setup/components/RequireSetupSession';
 import { AppLayout } from '@/shared/layout/AppLayout';
 import { NotFoundPage } from '@/shared/pages/NotFoundPage';
 import { RouteErrorPage } from '@/shared/pages/RouteErrorPage';
 import { appRoutes } from './routeConfig';
-import { LedgerRedirect, TrialBalanceRedirect } from './routeRedirects';
+import { LedgerRedirect, PartiesRedirect, TrialBalanceRedirect } from './routeRedirects';
 
 const LoginPage = lazy(() => import('@/domains/authentication/pages/LoginPage'));
 const ChangePasswordPage = lazy(() => import('@/domains/authentication/pages/ChangePasswordPage'));
@@ -25,7 +26,8 @@ function PublicPage({ children }: { readonly children: ReactNode }) {
 /**
  * Public routes (sign-in, forced password change, forgot / reset password) and the protected application shell. Every route in
  * {@link appRoutes} requires a signed-in user (RequireAuth) and, when it declares one, its permission
- * (RequirePermission → access-denied page; RolePermissionManagement.md §1.7).
+ * (RequirePermission → access-denied page; RolePermissionManagement.md §1.7). Visitors without a session see the public
+ * homepage at "/" (PublicLanding).
  */
 const router = createBrowserRouter([
   { path: '/login', element: <PublicPage><LoginPage /></PublicPage>, errorElement: <RouteErrorPage /> },
@@ -35,9 +37,11 @@ const router = createBrowserRouter([
   { path: '/setup', element: <RequireSetupSession><PublicPage><SetupPage /></PublicPage></RequireSetupSession>, errorElement: <RouteErrorPage /> },
   {
     element: (
-      <RequireAuth>
-        <AppLayout />
-      </RequireAuth>
+      <PublicLanding>
+        <RequireAuth>
+          <AppLayout />
+        </RequireAuth>
+      </PublicLanding>
     ),
     errorElement: <RouteErrorPage />,
     children: [
@@ -48,6 +52,8 @@ const router = createBrowserRouter([
       // Phase 3 C6 (E-C6-1): the Engine screens moved to Reports; old links keep working.
       { path: '/accounts/ledger', element: <LedgerRedirect /> },
       { path: '/accounts/trial-balance', element: <TrialBalanceRedirect /> },
+      // Phase 4 C1 (E-C1-7): customers and suppliers moved to Masters.
+      { path: '/accounts/parties', element: <PartiesRedirect /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

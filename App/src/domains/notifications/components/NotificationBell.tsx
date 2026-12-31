@@ -41,7 +41,7 @@ function LatestNotifications({ onOpen, onAllRead, onViewAll }: LatestProps) {
   );
 }
 
-/** Header bell (Notifications.md §4): unread count of the current company, latest unread in a popover. */
+/** Footer bell (Notifications.md §4): unread count of the current company, latest unread in a popover. */
 export function NotificationBell() {
   const { count, reload } = useUnreadCount();
   const [open, setOpen] = useState(false);
@@ -50,10 +50,10 @@ export function NotificationBell() {
   const onOpen = (n: AppNotification) => void notificationService.markRead(n.id).finally(() => { announceNotificationsChanged(); go(n.link ?? '/notifications'); });
   const onAllRead = () => void notificationService.markAllRead().finally(() => { announceNotificationsChanged(); void reload(); setOpen(false); });
   return (
-    <Popover open={open} onOpenChange={setOpen} trigger="click" placement="bottomRight" destroyOnHidden
+    <Popover open={open} onOpenChange={setOpen} trigger="click" placement="topRight" destroyOnHidden
       content={<LatestNotifications onOpen={onOpen} onAllRead={onAllRead} onViewAll={() => go('/notifications')} />}>
-      <Button type="text" aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
-        icon={<Badge count={count} size="small" overflowCount={99}><BellOutlined className="text-lg" /></Badge>} />
+      <Button type="text" size="small" aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
+        icon={<Badge count={count} size="small" overflowCount={99}><BellOutlined className="text-base" /></Badge>} />
     </Popover>
   );
 }

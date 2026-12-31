@@ -55,6 +55,10 @@ public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandle
             StatusCodes.Status409Conflict,
             conflict.Message,
             [new ApiError(conflict.Code, conflict.Message)]),
+        GoneException gone => ApiResponse.Fail(
+            StatusCodes.Status410Gone,
+            gone.Message,
+            [new ApiError(gone.Code, gone.Message)]),
         AuthorizationUnavailableException unavailable => ApiResponse.Fail(
             StatusCodes.Status503ServiceUnavailable,
             unavailable.Message,
@@ -79,6 +83,10 @@ public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandle
             badRequest.StatusCode,
             "The request is invalid.",
             [new ApiError("bad_request", "The request is invalid.")]),
+        _ when GuardViolationOf(exception) is { } guard => ApiResponse.Fail(
+            StatusCodes.Status409Conflict,
+            guard.Message,
+            [new ApiError(guard.Code, guard.Message)]),
         _ when IsUniqueViolation(exception) => ApiResponse.Fail(
             StatusCodes.Status409Conflict,
             "A record with the same unique value already exists.",
@@ -88,6 +96,36 @@ public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandle
             "An unexpected error occurred. Please try again later.",
             [new ApiError("internal_error", "An unexpected error occurred.")]),
     };
+
+    /// <summary>
+    /// A guard trigger refused the change (SQLSTATE P0001, Phase4_Database_Design.md §2.2). A message that starts with a
+    /// dotted error code (<c>"tax.rate_in_effect: …"</c>) answers that code; any other guard answers <c>record_immutable</c>.
+    /// The database text is used only when it has the code form, so no other database detail reaches the client.
+    /// </summary>
+    private static GuardViolation? GuardViolationOf(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is not System.Data.Common.DbException { SqlState: "P0001" } guard)
+            {
+                continue;
+            }
+
+            const string prefix = "P0001: ";
+            var text = guard.Message.StartsWith(prefix, StringComparison.Ordinal) ? guard.Message[prefix.Length..] : guard.Message;
+            var match = GuardMessage().Match(text);
+            return match.Success
+                ? new GuardViolation(match.Groups["code"].Value, match.Groups["message"].Value.Trim())
+                : new GuardViolation("record_immutable", "The record cannot be changed or removed.");
+        }
+
+        return null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<code>[a-z][a-z0-9_]*(?:\.[a-z0-9_-]+)+): (?<message>[^\r\n]+)")]
+    private static partial System.Text.RegularExpressions.Regex GuardMessage();
+
+    private sealed record GuardViolation(string Code, string Message);
 
     /// <summary>
     /// Fallback for saves outside the unit of work (which maps unique violations itself, with specific codes): a

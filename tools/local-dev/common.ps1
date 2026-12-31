@@ -31,7 +31,8 @@ $script:NexoraGatewayPort       = 17000  # 7000 is reserved by Windows HTTP.sys 
 $script:NexoraDbRole            = 'nexora'
 $script:NexoraDatabases         = @('nexora_sample', 'nexora_identity', 'nexora_useradmin', 'nexora_audit', 'nexora_config',
                                     'nexora_acct_config', 'nexora_acct_engine', 'nexora_workflow', 'nexora_reporting',
-                                    'nexora_notification', 'nexora_document',
+                                    'nexora_notification', 'nexora_document', 'nexora_party', 'nexora_inventory',
+                                    'nexora_purchasing', 'nexora_sales',
                                     # Throw-away databases of the fresh-installation tests (TemporarySetupAccount.md, D4):
                                     # emptied by tests\runtime\Setup.Tests.ps1 at every run, never used by the services.
                                     'nexora_identity_setuptest', 'nexora_useradmin_setuptest')
@@ -39,6 +40,22 @@ $script:NexoraDatabases         = @('nexora_sample', 'nexora_identity', 'nexora_
 # databases so the postgres admin password is entered once; table rights come with the Engine migrations (C5/C8).
 $script:NexoraEngineDatabase    = 'nexora_acct_engine'
 $script:NexoraEngineAppRole     = 'nexora_engine_app'
+# Party runtime login (Phase4_Database_Design.md §2.1, §3.13): created like the Engine login; table rights come with
+# the Party migration (C1).
+$script:NexoraPartyDatabase     = 'nexora_party'
+$script:NexoraPartyAppRole      = 'nexora_party_app'
+# Inventory runtime login (Phase4_Database_Design.md §8.9): created like the Party login; table rights come with the
+# Inventory migration (C3).
+$script:NexoraInventoryDatabase = 'nexora_inventory'
+$script:NexoraInventoryAppRole  = 'nexora_inventory_app'
+# Purchasing runtime login (Phase4_Database_Design.md §12.6): created like the Inventory login; table rights come with the
+# Purchasing migration (C5).
+$script:NexoraPurchasingDatabase = 'nexora_purchasing'
+$script:NexoraPurchasingAppRole  = 'nexora_purchasing_app'
+# Sales runtime login (Phase4_Database_Design.md §18.8): created like the Purchasing login; table rights come with the
+# Sales migration (C8a).
+$script:NexoraSalesDatabase      = 'nexora_sales'
+$script:NexoraSalesAppRole       = 'nexora_sales_app'
 # Connections per pool and service in the local connection strings (PostgreSQL max_connections = 100 for all services).
 $script:NexoraDbMaxPoolSize     = 8
 # Audit runtime login: INSERT/SELECT on the audit tables only (table rights granted by the Audit migration).
@@ -51,9 +68,9 @@ $script:NexoraEnvironments      = @('Dev', 'Qa', 'Staging', 'Prod')
 <#
   Returns the PostgreSQL names of one environment. Dev: exactly the names above. Qa / Staging / Prod: every
   database gets the suffix _qa / _staging / _prod, the environment has its own logins (nexora_qa,
-  nexora_qa_audit_app, nexora_qa_engine_app) and its own credential names (Qa.PostgresPassword, ...), and the
+  nexora_qa_audit_app, nexora_qa_engine_app, nexora_qa_party_app, nexora_qa_inventory_app) and its own credential names (Qa.PostgresPassword, ...), and the
   throw-away _setuptest databases are not created. The migrations grant table rights to nexora_audit_app /
-  nexora_engine_app; outside Dev these act as permission groups that the environment's runtime logins join.
+  nexora_engine_app / nexora_party_app / nexora_inventory_app; outside Dev these act as permission groups that the environment's runtime logins join.
 #>
 function Get-NexoraDbEnvironment([string] $Environment = 'Dev') {
     $envName = $script:NexoraEnvironments | Where-Object { $_ -eq $Environment } | Select-Object -First 1
@@ -63,6 +80,10 @@ function Get-NexoraDbEnvironment([string] $Environment = 'Dev') {
             Name = 'Dev'; Suffix = ''; OwnerRole = $script:NexoraDbRole; Databases = $script:NexoraDatabases
             AuditDatabase = $script:NexoraAuditDatabase; EngineDatabase = $script:NexoraEngineDatabase
             AuditAppRole = $script:NexoraAuditAppRole; EngineAppRole = $script:NexoraEngineAppRole
+            PartyDatabase = $script:NexoraPartyDatabase; PartyAppRole = $script:NexoraPartyAppRole
+            InventoryDatabase = $script:NexoraInventoryDatabase; InventoryAppRole = $script:NexoraInventoryAppRole
+            PurchasingDatabase = $script:NexoraPurchasingDatabase; PurchasingAppRole = $script:NexoraPurchasingAppRole
+            SalesDatabase = $script:NexoraSalesDatabase; SalesAppRole = $script:NexoraSalesAppRole
             CredentialPrefix = ''; IdentityDatabase = 'nexora_identity'
         }
     }
@@ -72,6 +93,10 @@ function Get-NexoraDbEnvironment([string] $Environment = 'Dev') {
         Name = $envName; Suffix = $suffix; OwnerRole = "$($script:NexoraDbRole)$suffix"; Databases = $databases
         AuditDatabase = "$($script:NexoraAuditDatabase)$suffix"; EngineDatabase = "$($script:NexoraEngineDatabase)$suffix"
         AuditAppRole = "$($script:NexoraDbRole)$($suffix)_audit_app"; EngineAppRole = "$($script:NexoraDbRole)$($suffix)_engine_app"
+        PartyDatabase = "$($script:NexoraPartyDatabase)$suffix"; PartyAppRole = "$($script:NexoraDbRole)$($suffix)_party_app"
+        InventoryDatabase = "$($script:NexoraInventoryDatabase)$suffix"; InventoryAppRole = "$($script:NexoraDbRole)$($suffix)_inventory_app"
+        PurchasingDatabase = "$($script:NexoraPurchasingDatabase)$suffix"; PurchasingAppRole = "$($script:NexoraDbRole)$($suffix)_purchasing_app"
+        SalesDatabase = "$($script:NexoraSalesDatabase)$suffix"; SalesAppRole = "$($script:NexoraDbRole)$($suffix)_sales_app"
         CredentialPrefix = "$envName."; IdentityDatabase = "nexora_identity$suffix"
     }
 }

@@ -1,15 +1,24 @@
 import type { ConfigProviderProps, ThemeConfig } from 'antd';
 
+/** The only typeface of the application (also in styles/index.css). */
+export const FONT_FAMILY = "'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+
 /**
  * NEXORA design tokens (see .claude/skills/frontend/Baseline.md):
- * muted corporate blue primary, neutral greys, 8px spacing grid, 8px radius, soft shadows, Roboto typeface.
+ * navy primary of the client brand (docs/UI/reference/YOA.pdf), neutral greys, 8px spacing grid, 8px radius, soft shadows, Inter typeface.
  */
 export const brandColors = {
-  primary: '#1f4e79',
-  primaryDark: '#163a5c',
-  primaryDeep: '#0e2740',
+  primary: '#000916',
+  primaryDark: '#000916',
+  primaryDeep: '#00050d',
   surface: '#ffffff',
   canvas: '#f4f6f9',
+  /** Phone header. */
+  panel: '#ffffff',
+  /** Sidebar, its hovered entries and its text (also in styles/index.css). */
+  rail: '#dde2ea',
+  railHover: '#d2d8e2',
+  railInk: '#4a5566',
   border: '#e3e8ef',
   textPrimary: '#1b2533',
   textSecondary: '#5b6778',
@@ -22,68 +31,98 @@ export const brandColors = {
 
 /**
  * Chart colours (C11 dashboard), checked with the data-viz palette validator on the white card surface:
- * - `series`: three categorical slots in a fixed order (lightness band, chroma, colour-blind and normal-vision
+ * - `series`: three categorical slots in a fixed order, as CSS variables; the values per theme are in CHART_PALETTES
+ *   (for the charts) and, the same, in styles/index.css and styles/modern.css (lightness band, chroma, colour-blind and normal-vision
  *   separation, 3:1 contrast all pass).
- * - `ordinal`: a one-hue light→dark ramp for ordered marks such as ageing buckets (monotone, step gaps,
+ * - `ordinal` (CHART_PALETTES): a one-hue light→dark ramp for ordered marks such as ageing buckets (monotone, step gaps,
  *   light end 2:1 all pass).
  */
-export const chartColors = {
-  series: ['#2f6fb3', '#d9773a', '#2a9d8f'],
-  ordinal: ['#8fb8e3', '#5f95cf', '#3a76b8', '#24599a', '#173f75', '#0e2a52'],
-  grid: '#eef1f5',
-  axis: '#c2cad6',
-  /** Soft tints behind the KPI tile icons. */
-  tint: { blue: '#eaf1f9', orange: '#fbf0e8', teal: '#e8f5f3', slate: '#eef1f5' },
+export const CHART_PALETTES = {
+  classic: { series: ['#2f6fb3', '#d9773a', '#2a9d8f'], ordinal: ['#8fb8e3', '#5f95cf', '#3a76b8', '#24599a', '#173f75', '#0e2a52'] },
+  /** Client brand: navy, gold, garnet. */
+  modern: { series: ['#34548f', '#bd8a30', '#9a4660'], ordinal: ['#93a7cf', '#6f87b8', '#50699d', '#374f82', '#213562', '#0b1a3a'] },
 } as const;
 
-/** Side navigation background: brand blue at the top easing into a deep navy at the bottom. */
-export const sidebarGradient =`linear-gradient(180deg, ${brandColors.primary} 0%, ${brandColors.primaryDark} 55%, ${brandColors.primaryDeep} 100%)`;
+export const chartColors = {
+  series: ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)'],
+  grid: '#eef1f5',
+  axis: '#c2cad6',
+  /** Soft tints of the KPI tiles; the values are in styles/index.css and differ per theme. */
+  tint: { blue: 'var(--tint-blue)', orange: 'var(--tint-orange)', teal: 'var(--tint-teal)', slate: 'var(--tint-slate)' },
+  /** Outlines of the tinted KPI tiles. */
+  tintBorder: { blue: 'var(--tint-border-blue)', orange: 'var(--tint-border-orange)', teal: 'var(--tint-border-teal)', slate: 'var(--tint-border-slate)' },
+} as const;
 
-/**
- * Menu states drawn as translucent white over the gradient, so they read the same at any height of the panel.
- * Resting text is 80% white (contrast above 5.5:1 even on the lightest part of the gradient).
- */
-const sidebarMenu = {
-  itemColor: 'rgba(255, 255, 255, 0.8)',
-  hoverBg: 'rgba(255, 255, 255, 0.08)',
-  selectedBg: 'rgba(255, 255, 255, 0.16)',
+/** Icon colours of the secondary navigation's menu groups, by position, with the soft tint behind the collapsed icon. */
+export const navigationAccents = [
+  { color: '#2f6fb3', tint: '#eaf1f9' },
+  { color: '#1f7a6e', tint: '#e8f5f3' },
+  { color: '#6a55a3', tint: '#f1eef8' },
+  { color: '#b45309', tint: '#fbf0e8' },
+  { color: '#5b6778', tint: '#eef1f5' },
+] as const;
+
+/** Sidebar width in px. */
+export const SIDEBAR_WIDTH = { expanded: 240, collapsed: 64 } as const;
+
+/** Module icons of the collapsed sidebar and the popups with their groups. */
+export const sidebarMenuTheme: ThemeConfig = {
+  components: {
+    Menu: {
+      itemHeight: 36,
+      itemMarginInline: 8,
+      itemBorderRadius: 6,
+      iconSize: 16,
+      collapsedWidth: SIDEBAR_WIDTH.collapsed - 1,
+      collapsedIconSize: 18,
+      itemBg: 'transparent',
+      subMenuItemBg: 'transparent',
+      popupBg: brandColors.surface,
+      itemColor: brandColors.railInk,
+      itemHoverBg: brandColors.railHover,
+      itemSelectedBg: brandColors.railHover,
+      itemSelectedColor: brandColors.textPrimary,
+      subMenuItemSelectedColor: brandColors.textPrimary,
+      activeBarBorderWidth: 0,
+    },
+  },
+};
+
+/** Navy shades of the Classic theme. Set by hand: the shades Ant Design derives from a colour this dark are muddy. */
+const NAVY = { hover: '#1f3358', active: '#00050d', soft: '#eceff4', softHover: '#dfe4ec', line: '#b1b4b9', lineHover: '#636872' } as const;
+
+const classicPrimaryToken = {
+  colorPrimary: brandColors.primary, colorPrimaryHover: NAVY.hover, colorPrimaryActive: NAVY.active,
+  colorPrimaryText: brandColors.primary, colorPrimaryTextHover: NAVY.hover, colorPrimaryTextActive: NAVY.active,
+  colorPrimaryBg: NAVY.soft, colorPrimaryBgHover: NAVY.softHover, colorPrimaryBorder: NAVY.line, colorPrimaryBorderHover: NAVY.lineHover,
+  colorInfo: brandColors.primary, colorInfoBg: NAVY.soft, colorInfoBgHover: NAVY.softHover, colorInfoBorder: NAVY.line,
+  colorLink: brandColors.primary, colorLinkHover: NAVY.hover, colorLinkActive: NAVY.active,
+} as const;
+
+/** Tokens of both themes; the primary colour is added by each theme. */
+export const sharedToken = {
+  colorSuccess: brandColors.success,
+  colorWarning: brandColors.warning,
+  colorError: brandColors.error,
+  colorTextBase: brandColors.textPrimary,
+  colorBgLayout: brandColors.canvas,
+  colorBorderSecondary: brandColors.border,
+  fontFamily: FONT_FAMILY,
+  fontSize: 14,
+  borderRadius: 8,
+  sizeUnit: 4,
+  sizeStep: 4,
+  motionDurationMid: '0.2s',
+  boxShadowTertiary: '0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08)',
 } as const;
 
 export const appTheme: ThemeConfig = {
-  token: {
-    colorPrimary: brandColors.primary,
-    colorInfo: brandColors.primary,
-    colorSuccess: brandColors.success,
-    colorWarning: brandColors.warning,
-    colorError: brandColors.error,
-    colorTextBase: brandColors.textPrimary,
-    colorBgLayout: brandColors.canvas,
-    colorBorderSecondary: brandColors.border,
-    fontFamily: "'Roboto Variable', Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
-    fontSize: 14,
-    borderRadius: 8,
-    sizeUnit: 4,
-    sizeStep: 4,
-    motionDurationMid: '0.2s',
-    boxShadowTertiary: '0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08)',
-  },
+  token: { ...sharedToken, ...classicPrimaryToken },
   components: {
     Layout: {
-      headerBg: brandColors.surface,
-      siderBg: sidebarGradient,
-      headerHeight: 64,
-      headerPadding: '0 24px',
-    },
-    Menu: {
-      // Transparent so the sidebar gradient shows through; collapsed-menu popups float over the page and stay solid.
-      darkItemBg: 'transparent',
-      darkSubMenuItemBg: 'transparent',
-      darkPopupBg: brandColors.primaryDark,
-      darkItemColor: sidebarMenu.itemColor,
-      darkItemHoverColor: '#ffffff',
-      darkItemHoverBg: sidebarMenu.hoverBg,
-      darkItemSelectedColor: '#ffffff',
-      darkItemSelectedBg: sidebarMenu.selectedBg,
+      headerBg: brandColors.panel,
+      headerHeight: 56,
+      headerPadding: '0 20px',
     },
     Card: {
       headerFontSize: 16,
@@ -115,7 +154,7 @@ export const insetCardHeaderStyles = {
  */
 export const actionToneColors = {
   neutral: brandColors.textSecondary,
-  edit: brandColors.primary,
+  edit: 'var(--color-brand-primary)',
   view: '#0e7490',
   success: brandColors.success,
   warning: '#b45309',

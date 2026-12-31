@@ -131,7 +131,12 @@ public sealed class OpenItemRepository(AccountingEngineDbContext context) : IOpe
                     join line in context.JournalLines.AsNoTracking() on entry.JournalLineId equals line.Id
                     where entry.OrganizationId == organizationId && (accountId == null || entry.LedgerAccountId == accountId)
                     select new { entry.LedgerAccountId, line.PartyId, Amount = entry.BaseDebit - entry.BaseCredit };
-        var partyAccounts = context.JournalLines.AsNoTracking().Where(l => l.PartyId != null).Select(l => l.LedgerAccountId).Distinct();
+        // Phase 4 C11b (O27): the party-account subquery filters by the company too, through its GL rows (journal lines carry no
+        // organisation) – defence in depth; the same result for correct data.
+        var partyAccounts = (from partyEntry in context.GlEntries.AsNoTracking()
+                             join partyLine in context.JournalLines.AsNoTracking() on partyEntry.JournalLineId equals partyLine.Id
+                             where partyEntry.OrganizationId == organizationId && partyLine.PartyId != null
+                             select partyEntry.LedgerAccountId).Distinct();
         var gl = await lines.Where(l => partyAccounts.Contains(l.LedgerAccountId))
             .GroupBy(l => l.LedgerAccountId)
             .Select(g => new

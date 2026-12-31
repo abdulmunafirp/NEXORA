@@ -27,7 +27,7 @@ set "DOTNET_NOLOGO=1"
 set "DOTNET_CLI_TELEMETRY_OPTOUT=1"
 
 rem ---- Components (publish order; the solution build in stage 3 already follows project dependencies) ---------------
-set "SERVICES=identity useradmin audit configuration acctconfig engine workflow reporting notification document sample gateway"
+set "SERVICES=identity useradmin audit configuration acctconfig engine workflow reporting notification document party inventory purchasing sales sample gateway"
 set "COMPONENTS=%SERVICES% web"
 set "PRJ_identity=src\Services\Identity\Nexora.Identity.Api"
 set "PRJ_useradmin=src\Services\UserAdmin\Nexora.UserAdmin.Api"
@@ -39,6 +39,10 @@ set "PRJ_workflow=src\Services\Workflow\Nexora.Workflow.Api"
 set "PRJ_reporting=src\Services\Reporting\Nexora.Reporting.Api"
 set "PRJ_notification=src\Services\Notification\Nexora.Notification.Api"
 set "PRJ_document=src\Services\Document\Nexora.Document.Api"
+set "PRJ_party=src\Services\Party\Nexora.Party.Api"
+set "PRJ_inventory=src\Services\Inventory\Nexora.Inventory.Api"
+set "PRJ_purchasing=src\Services\Purchasing\Nexora.Purchasing.Api"
+set "PRJ_sales=src\Services\Sales\Nexora.Sales.Api"
 set "PRJ_sample=src\Services\Sample\Nexora.Sample.Api"
 set "PRJ_gateway=src\Gateway\Nexora.Gateway"
 for %%C in (%SERVICES%) do for %%P in ("!PRJ_%%C!") do set "ASM_%%C=%%~nxP"
@@ -46,6 +50,8 @@ for %%C in (%COMPONENTS%) do set "ST_%%C=not run"
 
 rem ---- Paths ----------------------------------------------------------------------------------------------------------
 for %%I in ("%~dp0..\..") do set "REPO=%%~fI"
+rem Vite treats e:\ and E:\ as different folders and would bundle React twice: always use the upper-case drive letter.
+for %%D in (A B C D E F G H I J K L M N O P Q R S T U V W X Y Z) do if /i "%REPO:~0,1%"=="%%D" set "REPO=%%D%REPO:~1%"
 set "API=%REPO%\Api"
 set "SLN=%API%\Nexora.slnx"
 set "APP=%REPO%\App"
@@ -209,6 +215,9 @@ call :say "  - npm run build - type check and production build"
 call npm run build >> "%LOG%" 2>&1
 if errorlevel 1 (popd & set "ST_web=FAILED" & call :err "The web application build failed." & call :show_errors & exit /b 1)
 popd
+set "NX_APP=%APP%"
+powershell -NoProfile -Command "$n = @(Get-ChildItem (Join-Path $env:NX_APP 'dist\assets\*.js') | Select-String -Pattern '__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=' -List).Count; if ($n -gt 1) { exit 1 }"
+if errorlevel 1 (set "ST_web=FAILED" & call :err "The web application contains more than one copy of React and would not start." & exit /b 1)
 robocopy "%APP%\dist" "%STAGE%\web" /MIR /R:2 /W:2 /NFL /NDL /NP /NJH /NJS >> "%LOG%" 2>&1
 if errorlevel 8 (set "ST_web=FAILED" & call :err "Copying the web application to staging failed." & exit /b 1)
 set "ST_web=published"

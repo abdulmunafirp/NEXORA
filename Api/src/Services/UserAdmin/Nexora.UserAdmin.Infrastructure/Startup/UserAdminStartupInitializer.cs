@@ -102,6 +102,7 @@ public sealed partial class UserAdminStartupInitializer(
             await RegisterOwnCatalogueAsync(stoppingToken);
             await EnsureSystemAdministratorAsync(stoppingToken);
             await MoveReportScreensAsync(stoppingToken);
+            await MovePartyMasterAsync(stoppingToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -302,6 +303,13 @@ public sealed partial class UserAdminStartupInitializer(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync<int>(new MoveReportScreens(), cancellationToken);
+    }
+
+    /// <summary>Phase 4 C1: customers and suppliers move to Masters once; roles keep access (E-C1-5).</summary>
+    private async Task MovePartyMasterAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IMessageBus>().InvokeAsync<int>(new MovePartyMaster(), cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Seed:SampleBaseCurrency is not set; the Development sample hierarchy is not seeded.")]

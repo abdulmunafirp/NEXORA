@@ -58,6 +58,305 @@
       "dimensions": [ "branch", "partyCategory" ],
       "accountRoles": [ "PartyControl" ],
       "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "STOCK_ADJUSTMENT_POSTED",
+      "version": 1,
+      "name": "Stock adjustment posted",
+      "sourceModule": "Inventory",
+      "description": "An approved stock adjustment (StockManagement.md 1.9), one line per item category and direction. Typical mapping: Increase Dr Inventory of the category (item category condition), Cr Stock adjustment; Decrease Dr Stock adjustment, Cr Inventory of the category.",
+      "components": [
+        { "code": "Increase", "name": "Stock increase value", "required": true, "sides": [ "Dr", "Cr" ] },
+        { "code": "Decrease", "name": "Stock decrease value", "required": true, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "itemCategory" ],
+      "accountRoles": [],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "METAL_LOSS_POSTED",
+      "version": 1,
+      "name": "Melt posted",
+      "sourceModule": "Inventory",
+      "description": "An approved melt (StockManagement.md 1.10): pieces and lots melted into a new lot. Typical mapping: InputCost Cr Inventory of the input categories; OutputCost Dr Inventory of the output category; MeltLoss Dr Melting loss. InputCost = OutputCost + MeltLoss.",
+      "components": [
+        { "code": "InputCost", "name": "Cost of the melted stock", "required": true, "sides": [ "Cr" ] },
+        { "code": "OutputCost", "name": "Value of the new lot", "required": true, "sides": [ "Dr" ] },
+        { "code": "MeltLoss", "name": "Melting loss", "required": false, "sides": [ "Dr" ] }
+      ],
+      "dimensions": [ "branch", "itemCategory" ],
+      "accountRoles": [],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "PURCHASE_BILL_POSTED",
+      "version": 1,
+      "name": "Supplier bill posted",
+      "sourceModule": "Purchasing",
+      "description": "A posted supplier bill (SupplierBills.md 1.10): value lines per item category, GST components, round-off and the supplier's payable. Typical mapping: MetalValue / JewelleryValue Dr Inventory of the category; StoneValue Dr Inventory or Purchases - stones; ServiceCharges Dr Job-work / Hallmarking by category; CGST / SGST / UTGST / IGST / Cess Dr the input tax accounts; RoundOffDebit Dr / RoundOffCredit Cr Round-off; Gross Cr PartyControl (the credit becomes an Invoice open item with the bill's due date). Debits = Gross.",
+      "components": [
+        { "code": "MetalValue", "name": "Metal purchased", "required": false, "sides": [ "Dr" ] },
+        { "code": "JewelleryValue", "name": "Jewellery purchased", "required": false, "sides": [ "Dr" ] },
+        { "code": "StoneValue", "name": "Stones purchased", "required": false, "sides": [ "Dr" ] },
+        { "code": "ServiceCharges", "name": "Service charges", "required": false, "sides": [ "Dr" ] },
+        { "code": "CGST", "name": "Input CGST", "required": false, "sides": [ "Dr" ] },
+        { "code": "SGST", "name": "Input SGST", "required": false, "sides": [ "Dr" ] },
+        { "code": "UTGST", "name": "Input UTGST", "required": false, "sides": [ "Dr" ] },
+        { "code": "IGST", "name": "Input IGST", "required": false, "sides": [ "Dr" ] },
+        { "code": "Cess", "name": "Input cess", "required": false, "sides": [ "Dr" ] },
+        { "code": "RoundOffDebit", "name": "Round-off (added)", "required": false, "sides": [ "Dr" ] },
+        { "code": "RoundOffCredit", "name": "Round-off (deducted)", "required": false, "sides": [ "Cr" ] },
+        { "code": "Gross", "name": "Bill total payable", "required": true, "sides": [ "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory" ],
+      "accountRoles": [ "PartyControl" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "SUPPLIER_PAYMENT_MADE",
+      "version": 1,
+      "name": "Supplier payment made",
+      "sourceModule": "Purchasing",
+      "description": "A posted supplier payment (SupplierPayments.md 1.4) with its allocations by document ref. Typical mapping: Paid Dr PartyControl (the supplier's payable) / Cr BankAccount (the pay-from account); EarlyDiscount Dr PartyControl / Cr Discount received (fixed account). The allocations settle the named bills in the same posting; the unallocated rest of Paid stays an Advance open item.",
+      "components": [
+        { "code": "Paid", "name": "Amount paid", "required": true, "sides": [ "Dr", "Cr" ] },
+        { "code": "EarlyDiscount", "name": "Early payment discount", "required": false, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "PURCHASE_RETURN_POSTED",
+      "version": 1,
+      "name": "Purchase return posted",
+      "sourceModule": "Purchasing",
+      "description": "A posted purchase return / debit note (SupplierBills.md 2.4), published after Inventory issued the returned stock. Typical mapping (the bill's accounts on the other side): Gross Dr PartyControl (the debit becomes a CreditNote open item settling the bill as far as it is still open); MetalValue / JewelleryValue Cr Inventory of the category at Inventory's stock value; StoneValue / ServiceCharges Cr as on the bill at the returned amount; PriceVarianceDebit Dr / PriceVarianceCredit Cr Purchase price variance (fixed account); CGST / SGST / UTGST / IGST / Cess Cr the input tax accounts; RoundOffDebit Dr / RoundOffCredit Cr Round-off. Credits = Gross.",
+      "components": [
+        { "code": "Gross", "name": "Debit note total", "required": true, "sides": [ "Dr" ] },
+        { "code": "MetalValue", "name": "Metal returned (stock value)", "required": false, "sides": [ "Cr" ] },
+        { "code": "JewelleryValue", "name": "Jewellery returned (stock value)", "required": false, "sides": [ "Cr" ] },
+        { "code": "StoneValue", "name": "Stones returned", "required": false, "sides": [ "Cr" ] },
+        { "code": "ServiceCharges", "name": "Service charges returned", "required": false, "sides": [ "Cr" ] },
+        { "code": "PriceVarianceDebit", "name": "Price variance (return below stock value)", "required": false, "sides": [ "Dr" ] },
+        { "code": "PriceVarianceCredit", "name": "Price variance (return above stock value)", "required": false, "sides": [ "Cr" ] },
+        { "code": "CGST", "name": "Input CGST reversed", "required": false, "sides": [ "Cr" ] },
+        { "code": "SGST", "name": "Input SGST reversed", "required": false, "sides": [ "Cr" ] },
+        { "code": "UTGST", "name": "Input UTGST reversed", "required": false, "sides": [ "Cr" ] },
+        { "code": "IGST", "name": "Input IGST reversed", "required": false, "sides": [ "Cr" ] },
+        { "code": "Cess", "name": "Input cess reversed", "required": false, "sides": [ "Cr" ] },
+        { "code": "RoundOffDebit", "name": "Round-off (added)", "required": false, "sides": [ "Dr" ] },
+        { "code": "RoundOffCredit", "name": "Round-off (deducted)", "required": false, "sides": [ "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory" ],
+      "accountRoles": [ "PartyControl" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "JOBWORK_METAL_ISSUED",
+      "version": 1,
+      "name": "Karigar metal issued or returned",
+      "sourceModule": "Purchasing",
+      "description": "Metal sent to a karigar or returned by one (KarigarJobWork.md 1.3), published after Inventory moved the stock, one line per item category at Inventory's stock value. Typical mapping (fixed accounts, item category condition): MetalIssued Dr Stock with job workers, Cr Inventory of the category; MetalReturned Dr Inventory of the category, Cr Stock with job workers.",
+      "components": [
+        { "code": "MetalIssued", "name": "Metal sent to the karigar", "required": false, "sides": [ "Dr", "Cr" ] },
+        { "code": "MetalReturned", "name": "Metal returned by the karigar", "required": false, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory" ],
+      "accountRoles": [],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "JOBWORK_METAL_RECEIVED",
+      "version": 1,
+      "name": "Job-work receipt posted",
+      "sourceModule": "Purchasing",
+      "description": "Finished pieces received from a karigar (KarigarJobWork.md 1.4), published after Inventory created the pieces. Typical mapping (fixed accounts): PieceValue Dr Inventory of the pieces' category (item category condition) = the pieces' cost; MetalConsumed Cr Stock with job workers (value of the karigar's metal consumed, per item category); MetalOwed Cr Metal payable - job workers (metal the karigar is owed, at the board rate); JobWorkCharges Cr Job-work charges accrued (making, stones and hallmarking, cleared by the karigar's bill). Credits = PieceValue.",
+      "components": [
+        { "code": "PieceValue", "name": "Pieces received (stock value)", "required": true, "sides": [ "Dr" ] },
+        { "code": "MetalConsumed", "name": "Karigar metal consumed", "required": false, "sides": [ "Cr" ] },
+        { "code": "MetalOwed", "name": "Metal owed to the karigar", "required": false, "sides": [ "Cr" ] },
+        { "code": "JobWorkCharges", "name": "Making, stones and hallmarking accrued", "required": false, "sides": [ "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory" ],
+      "accountRoles": [],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "METAL_SETTLEMENT_POSTED",
+      "version": 1,
+      "name": "Fine-gold settlement posted",
+      "sourceModule": "Purchasing",
+      "description": "Metal owed to a karigar settled with fine gold weight (KarigarJobWork.md 2.2), published after Inventory gave the lot weight out of the company. Typical mapping (fixed accounts): PayableSettled Dr Metal payable - job workers (the payable relieved, a share of the owed value); InventoryIssued Cr Inventory of the lots' category (item category condition) = Inventory's cost; SettlementGain Cr / SettlementLoss Dr Metal gain / loss (payable relieved minus cost).",
+      "components": [
+        { "code": "PayableSettled", "name": "Metal payable relieved", "required": true, "sides": [ "Dr" ] },
+        { "code": "InventoryIssued", "name": "Metal given (inventory cost)", "required": true, "sides": [ "Cr" ] },
+        { "code": "SettlementGain", "name": "Settlement gain", "required": false, "sides": [ "Cr" ] },
+        { "code": "SettlementLoss", "name": "Settlement loss", "required": false, "sides": [ "Dr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory" ],
+      "accountRoles": [],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "SALES_ORDER_CANCELLED",
+      "version": 1,
+      "name": "Sales order cancelled",
+      "sourceModule": "Sales",
+      "description": "A confirmed sales order holding booking advances was cancelled after approval (SalesOrders.md 4.2): the advance held is refunded and / or forfeited. Typical mapping: AdvanceRefunded Dr PartyControl (the customer's receivable) / Cr BankAccount (the refund account); AdvanceForfeited Dr PartyControl / Cr Forfeited advances (fixed account, the income account chosen by the company). The allocations settle each advance receipt (AR/...) exactly in the same posting. No GST on the forfeit (accountant to confirm).",
+      "components": [
+        { "code": "AdvanceRefunded", "name": "Advance refunded", "required": false, "sides": [ "Dr", "Cr" ] },
+        { "code": "AdvanceForfeited", "name": "Advance forfeited", "required": false, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "SALES_TAX_INVOICE_POSTED",
+      "version": 2,
+      "name": "Sales tax invoice posted",
+      "sourceModule": "Sales",
+      "description": "A posted sales tax invoice with its payment (SalesInvoices.md 4.1, one journal per invoice). Revenue lines per item category (MetalValue, ValueAddition, MakingCharges, StoneValue, HallmarkCharges, ServiceCharges Cr; Discount Dr), output taxes, round-off, Gross (Dr PartyControl: the customer receivable, an Invoice open item with the invoice number) and one Tendered line per money tender (Dr BankAccount: the tender line's own bank or cash account / Cr PartyControl). Typical mapping: revenue Cr Sales - jewellery; Discount Dr; output taxes Cr; RoundOffDebit Dr / RoundOffCredit Cr Round-off. The Engine settles the invoice item with the journal's own tender items, then the advances (AR/...) named in the allocations. v2 (C14b, OldGoldExchange.md 4.2): old gold applied as a tender - OldGoldTendered (Cr PartyControl), OldGoldApplied (Dr Old gold payable, carried value released), OldGoldGain Cr / OldGoldLoss Dr for the difference.",
+      "components": [
+        { "code": "MetalValue", "name": "Metal value", "required": false, "sides": [ "Cr" ] },
+        { "code": "ValueAddition", "name": "Wastage / value addition", "required": false, "sides": [ "Cr" ] },
+        { "code": "MakingCharges", "name": "Making charges", "required": false, "sides": [ "Cr" ] },
+        { "code": "StoneValue", "name": "Stone value", "required": false, "sides": [ "Cr" ] },
+        { "code": "HallmarkCharges", "name": "Hallmarking (HUID)", "required": false, "sides": [ "Cr" ] },
+        { "code": "ServiceCharges", "name": "Service charges", "required": false, "sides": [ "Cr" ] },
+        { "code": "Discount", "name": "Discount allowed", "required": false, "sides": [ "Dr" ] },
+        { "code": "CGST", "name": "Output CGST", "required": false, "sides": [ "Cr" ] },
+        { "code": "SGST", "name": "Output SGST", "required": false, "sides": [ "Cr" ] },
+        { "code": "UTGST", "name": "Output UTGST", "required": false, "sides": [ "Cr" ] },
+        { "code": "IGST", "name": "Output IGST", "required": false, "sides": [ "Cr" ] },
+        { "code": "Cess", "name": "Output cess", "required": false, "sides": [ "Cr" ] },
+        { "code": "RoundOffDebit", "name": "Round-off (deducted)", "required": false, "sides": [ "Dr" ] },
+        { "code": "RoundOffCredit", "name": "Round-off (added)", "required": false, "sides": [ "Cr" ] },
+        { "code": "Gross", "name": "Invoice total receivable", "required": true, "sides": [ "Dr" ] },
+        { "code": "Tendered", "name": "Payment received with the invoice", "required": false, "sides": [ "Dr", "Cr" ] },
+        { "code": "OldGoldTendered", "name": "Old gold applied as payment (tender amount)", "required": false, "sides": [ "Cr" ] },
+        { "code": "OldGoldApplied", "name": "Old gold payable released (carried value)", "required": false, "sides": [ "Dr" ] },
+        { "code": "OldGoldGain", "name": "Old gold exchange gain", "required": false, "sides": [ "Cr" ] },
+        { "code": "OldGoldLoss", "name": "Old gold exchange loss", "required": false, "sides": [ "Dr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "STOCK_ISSUED_FOR_SALE",
+      "version": 1,
+      "name": "Stock issued for sale",
+      "sourceModule": "Inventory",
+      "description": "The pieces of a posted sales invoice issued from stock at their cost (SalesInvoices.md 4.2), published by Inventory. Typical mapping (fixed accounts, item category condition where the company keeps inventory per category): CostOfSales Dr Cost of goods sold; InventoryIssued Cr Inventory of the category. No party line.",
+      "components": [
+        { "code": "CostOfSales", "name": "Cost of goods sold", "required": true, "sides": [ "Dr" ] },
+        { "code": "InventoryIssued", "name": "Inventory issued", "required": true, "sides": [ "Cr" ] }
+      ],
+      "dimensions": [ "branch", "itemCategory" ],
+      "accountRoles": [],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "CUSTOMER_RECEIPT_RECEIVED",
+      "version": 1,
+      "name": "Customer receipt received",
+      "sourceModule": "Sales",
+      "description": "A posted customer receipt (SalesReturnsAndReceipts.md 2.4) with its allocations by document ref. Typical mapping: Received Dr BankAccount (the receipt account) / Cr PartyControl (the customer's receivable); Discount Dr Discount allowed (fixed account) / Cr PartyControl. The allocations settle the named invoices or opening items exactly in the same posting; the unallocated rest of Received stays an Advance open item with the receipt number (on account).",
+      "components": [
+        { "code": "Received", "name": "Amount received", "required": true, "sides": [ "Dr", "Cr" ] },
+        { "code": "Discount", "name": "Settlement discount allowed", "required": false, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "CUSTOMER_REFUND_PAID",
+      "version": 1,
+      "name": "Customer refund paid",
+      "sourceModule": "Sales",
+      "description": "A posted customer refund (SalesReturnsAndReceipts.md 3): money paid back against the customer's open credit items (advance receipts AR/..., receipts on account CR/..., credit notes CN/...). Typical mapping: Refunded Dr PartyControl (the customer's receivable) / Cr BankAccount (the refund account). The allocations settle each named credit item exactly in the same posting.",
+      "components": [
+        { "code": "Refunded", "name": "Amount refunded", "required": true, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "SALES_RETURN_POSTED",
+      "version": 1,
+      "name": "Sales return posted",
+      "sourceModule": "Sales",
+      "description": "A posted sales return / GST credit note against one posted invoice (SalesReturnsAndReceipts.md 5.4, one journal per credit note), at the invoice line figures. Revenue lines per item category (MetalValue, ValueAddition, MakingCharges, StoneValue, HallmarkCharges Dr; Discount Cr), output taxes Dr, round-off, Gross (Cr PartyControl: a CreditNote open item with the CN number) and one Refunded line per money tender (Dr PartyControl / Cr BankAccount: the tender line's own bank or cash account). Typical mapping: as SALES_TAX_INVOICE_POSTED with opposite sides (revenue components Dr Sales - jewellery or Sales returns; Discount Cr Discount allowed; CGST / SGST / UTGST / IGST / Cess Dr the output tax accounts; RoundOffDebit Dr / RoundOffCredit Cr Round-off). The Engine settles the credit-note item with the journal's own refund items, then applies the rest to the invoice up to its open amount; anything left stays an open CreditNote item.",
+      "components": [
+        { "code": "MetalValue", "name": "Metal value returned", "required": false, "sides": [ "Dr" ] },
+        { "code": "ValueAddition", "name": "Wastage / value addition returned", "required": false, "sides": [ "Dr" ] },
+        { "code": "MakingCharges", "name": "Making charges returned", "required": false, "sides": [ "Dr" ] },
+        { "code": "StoneValue", "name": "Stone value returned", "required": false, "sides": [ "Dr" ] },
+        { "code": "HallmarkCharges", "name": "Hallmarking (HUID) returned", "required": false, "sides": [ "Dr" ] },
+        { "code": "Discount", "name": "Discount reversed", "required": false, "sides": [ "Cr" ] },
+        { "code": "CGST", "name": "Output CGST reversed", "required": false, "sides": [ "Dr" ] },
+        { "code": "SGST", "name": "Output SGST reversed", "required": false, "sides": [ "Dr" ] },
+        { "code": "UTGST", "name": "Output UTGST reversed", "required": false, "sides": [ "Dr" ] },
+        { "code": "IGST", "name": "Output IGST reversed", "required": false, "sides": [ "Dr" ] },
+        { "code": "Cess", "name": "Output cess reversed", "required": false, "sides": [ "Dr" ] },
+        { "code": "RoundOffDebit", "name": "Round-off (added)", "required": false, "sides": [ "Dr" ] },
+        { "code": "RoundOffCredit", "name": "Round-off (deducted)", "required": false, "sides": [ "Cr" ] },
+        { "code": "Gross", "name": "Credit note total payable", "required": true, "sides": [ "Cr" ] },
+        { "code": "Refunded", "name": "Refund paid with the credit note", "required": false, "sides": [ "Dr", "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory", "paymentMethod" ],
+      "accountRoles": [ "PartyControl", "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "STOCK_RETURNED_FROM_SALE",
+      "version": 1,
+      "name": "Stock returned from sale",
+      "sourceModule": "Inventory",
+      "description": "The pieces of a posted sales return taken back into stock at the cost of their sale issue (SalesReturnsAndReceipts.md 5.4), published by Inventory. Typical mapping (fixed accounts, item category condition where the company keeps inventory per category): InventoryReturned Dr Inventory of the category; CostOfSalesReversed Cr Cost of goods sold. No party line.",
+      "components": [
+        { "code": "InventoryReturned", "name": "Inventory returned", "required": true, "sides": [ "Dr" ] },
+        { "code": "CostOfSalesReversed", "name": "Cost of goods sold reversed", "required": true, "sides": [ "Cr" ] }
+      ],
+      "dimensions": [ "branch", "itemCategory" ],
+      "accountRoles": [],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "OLD_GOLD_RECEIVED",
+      "version": 1,
+      "name": "Old gold received from a customer",
+      "sourceModule": "Sales",
+      "description": "A posted old-gold receipt (OldGoldExchange.md 1, 4.1): used gold bought from a consumer (no GST, no reverse charge). The lot enters stock at the receipt value (Inventory receipt without its own event). MetalReceived Dr per item category = the value; PaidOut Cr (BankAccount: the payment's bank or cash account) when the gold is bought for money now; CustomerMetalPayable Cr when the credited fine weight is held for the customer for an exchange. Typical mapping (template JEWELLERY-RETAIL-IND-AS v2): MetalReceived Dr Stock-in-trade; PaidOut Cr BankAccount; CustomerMetalPayable Cr Old gold payable - customers. No party line.",
+      "components": [
+        { "code": "MetalReceived", "name": "Old gold received (value)", "required": true, "sides": [ "Dr" ] },
+        { "code": "PaidOut", "name": "Paid to the customer", "required": false, "sides": [ "Cr" ] },
+        { "code": "CustomerMetalPayable", "name": "Old gold held for the customer", "required": false, "sides": [ "Cr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory", "paymentMethod" ],
+      "accountRoles": [ "BankAccount" ],
+      "postingPolicy": "AutoPost"
+    },
+    {
+      "code": "OLD_GOLD_BALANCE_RETURNED",
+      "version": 1,
+      "name": "Old gold balance returned to a customer",
+      "sourceModule": "Sales",
+      "description": "The rest of a customer's old-gold metal balance returned (OldGoldExchange.md 3, 4.3) in money at the fine rate of the return date or in gold (a metal lot issued by Inventory at its cost). PayableSettled Dr = the carried value released; PaidOut Cr (BankAccount) or InventoryIssued Cr per item category at Inventory's cost; ReturnGain Cr / ReturnLoss Dr for the difference. Typical mapping (template v2): PayableSettled Dr Old gold payable - customers; PaidOut Cr BankAccount; InventoryIssued Cr Stock-in-trade; ReturnGain Cr Old gold exchange gain; ReturnLoss Dr Old gold exchange loss. No party line.",
+      "components": [
+        { "code": "PayableSettled", "name": "Old gold payable released", "required": true, "sides": [ "Dr" ] },
+        { "code": "PaidOut", "name": "Paid to the customer", "required": false, "sides": [ "Cr" ] },
+        { "code": "InventoryIssued", "name": "Gold given (inventory cost)", "required": false, "sides": [ "Cr" ] },
+        { "code": "ReturnGain", "name": "Old gold exchange gain", "required": false, "sides": [ "Cr" ] },
+        { "code": "ReturnLoss", "name": "Old gold exchange loss", "required": false, "sides": [ "Dr" ] }
+      ],
+      "dimensions": [ "branch", "partyCategory", "itemCategory", "paymentMethod" ],
+      "accountRoles": [ "BankAccount" ],
+      "postingPolicy": "AutoPost"
     }
   ]
 }

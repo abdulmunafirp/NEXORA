@@ -1,29 +1,13 @@
 import { Tag } from 'antd';
-import { activeColumn, type DataColumn } from '@/shared/components/data-table';
 import { formatAccountingDate } from '@/shared/formatting/dateFormat';
 import { formatAmount } from '../../models/amountFormat';
-import { OPEN_ITEM_KIND_LABEL, OPEN_ITEM_STATUS_VIEW, PARTY_TYPES, type OpenItem, type PartyListItem } from '../../models/partyModels';
+import { OPEN_ITEM_KIND_LABEL, OPEN_ITEM_STATUS_VIEW, type OpenItem } from '../../models/partyModels';
 
 /** Balance with its meaning: positive = the party owes us, negative = we owe it (or hold its advance). */
 export function partyBalanceText(balance: number): string {
   if (balance === 0) return '0';
   return balance > 0 ? `${formatAmount(balance)} Dr` : `${formatAmount(-balance)} Cr`;
 }
-
-/** Columns of the party list (screen and export); keys match the server's sort and filter names. */
-export const PARTY_COLUMNS: readonly DataColumn<PartyListItem>[] = [
-  { key: 'code', title: 'Code', value: (p) => p.code, sortable: true, width: 130, render: (p) => <b>{p.code}</b> },
-  { key: 'name', title: 'Name', value: (p) => p.name, sortable: true, ellipsis: true },
-  {
-    key: 'partyType', title: 'Type', value: (p) => p.partyType, sortable: true, width: 120,
-    filterOptions: PARTY_TYPES.map((t) => ({ label: t, value: t })), render: (p) => <Tag>{p.partyType}</Tag>,
-  },
-  { key: 'category', title: 'Category', value: (p) => p.category ?? '', searchable: true, width: 130, responsive: ['md'] },
-  { key: 'taxIdMasked', title: 'Tax id', value: (p) => p.taxIdMasked ?? '', width: 130, responsive: ['lg'] },
-  { key: 'balance', title: 'Open balance', value: (p) => p.balance, exportValue: (p) => partyBalanceText(p.balance), width: 160, render: (p) => <span className="tabular-nums">{partyBalanceText(p.balance)}</span> },
-  { key: 'openItemCount', title: 'Open items', value: (p) => p.openItemCount, width: 110, responsive: ['md'] },
-  activeColumn<PartyListItem>(),
-];
 
 /** Columns of an open-item table (party drawer). */
 export const OPEN_ITEM_COLUMNS = [

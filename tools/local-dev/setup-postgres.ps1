@@ -8,13 +8,17 @@
     - -Environment Dev (the default) creates exactly what earlier versions created:
         role 'nexora' (LOGIN, no superuser/createdb/createrole), the databases nexora_identity, nexora_audit, ...
         (owner 'nexora'), the Audit runtime role 'nexora_audit_app' (CONNECT on 'nexora_audit') and the
-        Accounting Engine runtime role 'nexora_engine_app' (CONNECT on 'nexora_acct_engine').
+        Accounting Engine runtime role 'nexora_engine_app' (CONNECT on 'nexora_acct_engine'), the Party
+        runtime role 'nexora_party_app' (CONNECT on 'nexora_party', Phase 4 C1) and the Inventory runtime role
+        'nexora_inventory_app' (CONNECT on 'nexora_inventory', Phase 4 C3) and the Purchasing runtime role
+        'nexora_purchasing_app' (CONNECT on 'nexora_purchasing', Phase 4 C5) and the Sales runtime role
+        'nexora_sales_app' (CONNECT on 'nexora_sales', Phase 4 C8a).
     - -Environment Qa | Staging | Prod creates a separate set with its own logins and passwords:
         databases nexora_identity_qa, nexora_audit_qa, ... owned by 'nexora_qa'; runtime logins
-        'nexora_qa_audit_app' and 'nexora_qa_engine_app'. The migrations grant table rights to
-        'nexora_audit_app' / 'nexora_engine_app'; the environment's runtime logins join these as members
+        'nexora_qa_audit_app', 'nexora_qa_engine_app', 'nexora_qa_party_app' and 'nexora_qa_inventory_app'. The migrations grant
+        table rights to 'nexora_audit_app' / 'nexora_engine_app' / 'nexora_party_app' / 'nexora_inventory_app'; the environment's runtime logins join these as members
         (inherit their table rights, cannot switch to them) and may connect only to their own databases. On a
-        server without Dev, the two are created as permission groups that cannot sign in.
+        server without Dev, the four are created as permission groups that cannot sign in.
     - Generated passwords are stored only in %LOCALAPPDATA%\Nexora\local-dev\credentials.json
       (Dev: PostgresPassword, ...; other environments: Qa.PostgresPassword, ...).
     - Production on the same server as another environment is allowed only after a warning and typing SHARE.
@@ -170,20 +174,28 @@ try {
 
     # ---- Runtime roles (AuditTrail.md §1.2, PostingEngine.md §1.3) ---------------------------
     # LOGIN only: no superuser, no CREATEDB/CREATEROLE/REPLICATION, does not inherit other roles' rights.
-    # Each may only connect to its own database; table rights come with the Audit / Engine migrations.
+    # Each may only connect to its own database; table rights come with the Audit / Engine / Party / Inventory migrations.
     if ($envDb.Name -ne 'Dev') {
         Initialize-PermissionGroup $NexoraAuditAppRole 'AuditAppPostgresPassword'
         Initialize-PermissionGroup $NexoraEngineAppRole 'EngineAppPostgresPassword'
+        Initialize-PermissionGroup $NexoraPartyAppRole 'PartyAppPostgresPassword'
+        Initialize-PermissionGroup $NexoraInventoryAppRole 'InventoryAppPostgresPassword'
+        Initialize-PermissionGroup $NexoraPurchasingAppRole 'PurchasingAppPostgresPassword'
+        Initialize-PermissionGroup $NexoraSalesAppRole 'SalesAppPostgresPassword'
     }
     $auditPassword = Initialize-LoginRole $envDb.AuditAppRole "$($envDb.CredentialPrefix)AuditAppPostgresPassword" 'NOINHERIT'
     $enginePassword = Initialize-LoginRole $envDb.EngineAppRole "$($envDb.CredentialPrefix)EngineAppPostgresPassword" 'NOINHERIT'
+    $partyPassword = Initialize-LoginRole $envDb.PartyAppRole "$($envDb.CredentialPrefix)PartyAppPostgresPassword" 'NOINHERIT'
+    $inventoryPassword = Initialize-LoginRole $envDb.InventoryAppRole "$($envDb.CredentialPrefix)InventoryAppPostgresPassword" 'NOINHERIT'
+    $purchasingPassword = Initialize-LoginRole $envDb.PurchasingAppRole "$($envDb.CredentialPrefix)PurchasingAppPostgresPassword" 'NOINHERIT'
+    $salesPassword = Initialize-LoginRole $envDb.SalesAppRole "$($envDb.CredentialPrefix)SalesAppPostgresPassword" 'NOINHERIT'
     if ($envDb.Name -ne 'Dev') {
         # Inherit only the migrations' table rights of the group; SET FALSE: the login cannot switch to the group.
-        foreach ($pair in @(@($NexoraAuditAppRole, $envDb.AuditAppRole), @($NexoraEngineAppRole, $envDb.EngineAppRole))) {
+        foreach ($pair in @(@($NexoraAuditAppRole, $envDb.AuditAppRole), @($NexoraEngineAppRole, $envDb.EngineAppRole), @($NexoraPartyAppRole, $envDb.PartyAppRole), @($NexoraInventoryAppRole, $envDb.InventoryAppRole), @($NexoraPurchasingAppRole, $envDb.PurchasingAppRole), @($NexoraSalesAppRole, $envDb.SalesAppRole))) {
             $granted = Invoke-AdminSql "SELECT 1 FROM pg_auth_members WHERE roleid = '$($pair[0])'::regrole AND member = '$($pair[1])'::regrole;"
             if ($granted -ne '1') { Invoke-AdminSql "GRANT $($pair[0]) TO $($pair[1]) WITH INHERIT TRUE, SET FALSE;" | Out-Null }
         }
-        Write-NexoraOk "'$($envDb.AuditAppRole)' / '$($envDb.EngineAppRole)' use the table rights of '$NexoraAuditAppRole' / '$NexoraEngineAppRole'"
+        Write-NexoraOk "'$($envDb.AuditAppRole)' / '$($envDb.EngineAppRole)' / '$($envDb.PartyAppRole)' / '$($envDb.InventoryAppRole)' use the table rights of '$NexoraAuditAppRole' / '$NexoraEngineAppRole' / '$NexoraPartyAppRole' / '$NexoraInventoryAppRole'"
     }
 
     # New databases grant CONNECT to PUBLIC by default; NEXORA databases are reachable only by NEXORA roles.
@@ -195,6 +207,14 @@ try {
     Write-NexoraOk "CONNECT on '$($envDb.AuditDatabase)' granted to '$($envDb.AuditAppRole)'"
     Invoke-AdminSql "GRANT CONNECT ON DATABASE $($envDb.EngineDatabase) TO $($envDb.EngineAppRole);" | Out-Null
     Write-NexoraOk "CONNECT on '$($envDb.EngineDatabase)' granted to '$($envDb.EngineAppRole)'"
+    Invoke-AdminSql "GRANT CONNECT ON DATABASE $($envDb.PartyDatabase) TO $($envDb.PartyAppRole);" | Out-Null
+    Write-NexoraOk "CONNECT on '$($envDb.PartyDatabase)' granted to '$($envDb.PartyAppRole)'"
+    Invoke-AdminSql "GRANT CONNECT ON DATABASE $($envDb.InventoryDatabase) TO $($envDb.InventoryAppRole);" | Out-Null
+    Write-NexoraOk "CONNECT on '$($envDb.InventoryDatabase)' granted to '$($envDb.InventoryAppRole)'"
+    Invoke-AdminSql "GRANT CONNECT ON DATABASE $($envDb.PurchasingDatabase) TO $($envDb.PurchasingAppRole);" | Out-Null
+    Write-NexoraOk "CONNECT on '$($envDb.PurchasingDatabase)' granted to '$($envDb.PurchasingAppRole)'"
+    Invoke-AdminSql "GRANT CONNECT ON DATABASE $($envDb.SalesDatabase) TO $($envDb.SalesAppRole);" | Out-Null
+    Write-NexoraOk "CONNECT on '$($envDb.SalesDatabase)' granted to '$($envDb.SalesAppRole)'"
 
     # ---- Connection limit (several environments on one server) -----------------------------
     $count = @($present + $envDb.Name | Select-Object -Unique).Count
@@ -211,13 +231,21 @@ try {
     Write-NexoraOk "Login as '$($envDb.AuditAppRole)' verified on '$($envDb.AuditDatabase)'"
     Test-NexoraLogin $envDb.EngineAppRole $enginePassword $envDb.EngineDatabase
     Write-NexoraOk "Login as '$($envDb.EngineAppRole)' verified on '$($envDb.EngineDatabase)'"
+    Test-NexoraLogin $envDb.PartyAppRole $partyPassword $envDb.PartyDatabase
+    Write-NexoraOk "Login as '$($envDb.PartyAppRole)' verified on '$($envDb.PartyDatabase)'"
+    Test-NexoraLogin $envDb.InventoryAppRole $inventoryPassword $envDb.InventoryDatabase
+    Write-NexoraOk "Login as '$($envDb.InventoryAppRole)' verified on '$($envDb.InventoryDatabase)'"
+    Test-NexoraLogin $envDb.PurchasingAppRole $purchasingPassword $envDb.PurchasingDatabase
+    Write-NexoraOk "Login as '$($envDb.PurchasingAppRole)' verified on '$($envDb.PurchasingDatabase)'"
+    Test-NexoraLogin $envDb.SalesAppRole $salesPassword $envDb.SalesDatabase
+    Write-NexoraOk "Login as '$($envDb.SalesAppRole)' verified on '$($envDb.SalesDatabase)'"
     Write-Host ''
     if ($envDb.Name -eq 'Dev') {
         Write-Host "Next: run tools\local-dev\configure-secrets.ps1 to write the connection strings to user secrets."
     }
     else {
         Write-Host "Done. The passwords are in $NexoraCredentialsFile as $($envDb.CredentialPrefix)PostgresPassword,"
-        Write-Host "$($envDb.CredentialPrefix)AuditAppPostgresPassword and $($envDb.CredentialPrefix)EngineAppPostgresPassword."
+        Write-Host "$($envDb.CredentialPrefix)AuditAppPostgresPassword, $($envDb.CredentialPrefix)EngineAppPostgresPassword, $($envDb.CredentialPrefix)PartyAppPostgresPassword, $($envDb.CredentialPrefix)InventoryAppPostgresPassword, $($envDb.CredentialPrefix)PurchasingAppPostgresPassword and $($envDb.CredentialPrefix)SalesAppPostgresPassword."
         Write-Host "IIS: use `$environment = '$($envDb.Name)' in Script 6 of docs\deployment\IIS_Hosting_Guide.md."
     }
 }

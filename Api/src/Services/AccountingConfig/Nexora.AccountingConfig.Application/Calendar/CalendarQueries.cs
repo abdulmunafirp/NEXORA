@@ -94,7 +94,7 @@ public static class LookupPeriodForDateHandler
     {
         LookupScope.EnsureCallerOrganization(currentUser, query.OrganizationId);
         var period = await repository.GetPeriodForDateAsync(query.OrganizationId, query.Date, cancellationToken);
-        return new PeriodLookupResult(period is null ? null : (await PeriodLookups.ToDtosAsync([period], repository, cancellationToken))[0]);
+        return new PeriodLookupResult(period is null ? null : await PeriodLookups.WithYearAsync(query.OrganizationId, period, repository, cancellationToken));
     }
 }
 
@@ -104,7 +104,7 @@ public static class LookupPeriodHandler
     {
         LookupScope.EnsureCallerOrganization(currentUser, query.OrganizationId);
         var period = await repository.GetPeriodAsync(query.OrganizationId, query.PeriodId, cancellationToken);
-        return new PeriodLookupResult(period is null ? null : (await PeriodLookups.ToDtosAsync([period], repository, cancellationToken))[0]);
+        return new PeriodLookupResult(period is null ? null : await PeriodLookups.WithYearAsync(query.OrganizationId, period, repository, cancellationToken));
     }
 }
 
@@ -125,5 +125,14 @@ public static class PeriodLookups
     {
         var codes = await repository.YearCodesAsync(periods.Select(p => p.YearId).Distinct().ToList(), cancellationToken);
         return periods.OrderBy(p => p.StartDate).Select(p => CalendarMapping.ToDto(p, codes.GetValueOrDefault(p.YearId, string.Empty))).ToList();
+    }
+
+    /// <summary>One period with its financial year's dates (gRPC <c>PeriodReply.year_start_date</c> / <c>year_end_date</c>, Phase4_C4_Task_Plan.md W6).</summary>
+    public static async Task<FinancialPeriodDto> WithYearAsync(Guid organizationId, FinancialPeriod period, ICalendarRepository repository, CancellationToken cancellationToken)
+    {
+        var dto = (await ToDtosAsync([period], repository, cancellationToken))[0];
+        return await repository.GetYearAsync(organizationId, period.YearId, cancellationToken) is { } year
+            ? dto with { YearStartDate = year.StartDate, YearEndDate = year.EndDate }
+            : dto;
     }
 }

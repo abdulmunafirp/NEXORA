@@ -10,6 +10,40 @@ option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
 service MappingResolver {
   // The lines of the event for the organisation's active mapping rules (most specific match per component side).
   rpc Resolve (ResolveRequest) returns (ResolveReply);
+
+  // Phase 4 C11b (additive, E-C11-2): the distinct fixed ledger accounts of the organisation's rules – active and inactive,
+  // every condition – for each requested slot (event, component, side). The Reporting reconciliation reads its stock,
+  // metal payable and accrual accounts here (OperationalAccountingEvents.md §3.1, O15).
+  rpc ListTargets (ListTargetsRequest) returns (ListTargetsReply);
+}
+
+message MappingSlot {
+  string event_code = 1;
+  string component = 2;
+  // Dr or Cr.
+  string side = 3;
+}
+
+message ListTargetsRequest {
+  string organization_id = 1;
+  repeated MappingSlot slots = 2;
+}
+
+message SlotTarget {
+  string ledger_account_id = 1;
+  string account_code = 2;
+  // At least one active rule of the slot targets the account.
+  bool active = 3;
+}
+
+message SlotTargets {
+  MappingSlot slot = 1;
+  repeated SlotTarget accounts = 2;
+}
+
+message ListTargetsReply {
+  // One entry per requested slot, in request order (no accounts when the slot has no fixed rule).
+  repeated SlotTargets slots = 1;
 }
 
 message EventAmount {
@@ -17,6 +51,8 @@ message EventAmount {
   string code = 1;
   // Decimal as invariant text (e.g. "1250.5000").
   string amount = 2;
+  // Item category code of the amount (Inventory events, W2); empty = none. A component may repeat with different categories.
+  string item_category = 3;
 }
 
 message ResolveRequest {
@@ -48,11 +84,14 @@ message ResolvedLine {
   bool account_active = 9;
   bool account_posting_allowed = 10;
   string control_kind = 11;
+  // Item category of the resolved amount; empty = none.
+  string item_category = 12;
 }
 
 message UnresolvedSide {
   string component = 1;
   string side = 2;
+  string item_category = 3;
 }
 
 message ResolveReply {

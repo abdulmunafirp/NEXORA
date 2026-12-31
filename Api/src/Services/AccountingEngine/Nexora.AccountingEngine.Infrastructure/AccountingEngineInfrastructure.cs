@@ -331,6 +331,8 @@ public static class DependencyInjection
         services.AddScoped<IPartyRepository, PartyRepository>();
         services.AddScoped<IOpenItemRepository, OpenItemRepository>();
         services.AddScoped<PartyRules>();
+        services.AddScoped<IPartyMasterStore, PartyMasterStore>();
+        services.AddScoped<PartyMasterGuard>();
         services.AddScoped<PartyReader>();
         services.AddScoped<OpenItemWriter>();
         services.AddScoped<IBankAccountRepository, BankAccountRepository>();
@@ -340,6 +342,7 @@ public static class DependencyInjection
         services.AddScoped<IAllocationRepository, AllocationRepository>();
         services.AddScoped<AllocationRules>();
         services.AddScoped<VoucherAllocations>();
+        services.AddScoped<EventAllocations>();
         services.AddScoped<OpeningRules>();
         services.AddScoped<IAutoPostingRepository, AutoPostingRepository>();
         services.AddScoped<IEventMappingResolver, GrpcEventMappingResolver>();

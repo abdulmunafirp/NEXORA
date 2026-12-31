@@ -159,9 +159,10 @@ public static class GetPartyHandler
 /// <summary>Reveals the tax id to an editor; audited (category Security, no value in the record).</summary>
 public static class GetPartyTaxIdHandler
 {
-    public static async Task<PartyTaxIdDto> Handle(GetPartyTaxId query, FinancialEntityGuard guard, PartyRules rules, IAuditPublisher audit, IUnitOfWork unitOfWork, CancellationToken cancellationToken)
+    public static async Task<PartyTaxIdDto> Handle(GetPartyTaxId query, FinancialEntityGuard guard, PartyRules rules, PartyMasterGuard master, IAuditPublisher audit, IUnitOfWork unitOfWork, CancellationToken cancellationToken)
     {
         var company = await guard.RequireCompanyAsync(cancellationToken);
+        await master.EnsureEngineOwnsAsync(company.Id, cancellationToken);
         var party = await rules.RequireAsync(company.Id, query.Id, cancellationToken);
         await audit.RecordAsync(PartyRules.Audit("accounts.party.tax-id-viewed", party, $"Tax id of party {party.Code} viewed.", null, null) with { Category = AuditCategories.Security }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

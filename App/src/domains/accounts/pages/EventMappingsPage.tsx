@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { AppstoreAddOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Empty, Skeleton, Table, Tabs, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { usePermissions } from '@/domains/authentication/hooks/permissionsContext';
@@ -6,6 +6,7 @@ import { ScreenHelpButton } from '@/domains/help/components/ScreenHelpButton';
 import { LoadError } from '@/shared/components/LoadError';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { AccountingContextNotice } from '../components/AccountingContextNotice';
+import { ApplyMappingSetModal } from '../components/events/ApplyMappingSetModal';
 import { MAPPING_RULE_COLUMNS } from '../components/events/eventColumns';
 import { MappingRuleDrawer } from '../components/events/MappingRuleDrawer';
 import { SimulatePanel } from '../components/events/SimulatePanel';
@@ -18,17 +19,23 @@ import type { EventDefinition, MappingRule } from '../models/eventModels';
 export default function EventMappingsPage() {
   const context = useAccountingContext();
   const form = useEventMappingForm();
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState(0);
+  const ready = context.state.data?.isFinancialEntity === true && form.state.data !== undefined;
   const body = () => {
     const failed = [context.state, form.state].find((s) => s.phase === 'failed');
     if (failed && 'error' in failed) return <LoadError error={failed.error} onRetry={() => { void context.reload(); void form.reload(); }} />;
     if (!context.state.data || !form.state.data) return <Skeleton active paragraph={{ rows: 10 }} />;
     if (!context.state.data.isFinancialEntity) return <AccountingContextNotice context={context.state.data} />;
-    return <MappingsWorkspace form={form.state.data} canChange={context.state.data.canHoldAccounts} onChanged={() => void form.reload()} />;
+    return <MappingsWorkspace key={applied} form={form.state.data} canChange={context.state.data.canHoldAccounts} onChanged={() => void form.reload()} />;
   };
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Accounting event mappings" titleExtra={<ScreenHelpButton />} subtitle="Which ledger accounts the automatic postings of other modules use." />
+      <PageHeader title="Accounting event mappings" titleExtra={<ScreenHelpButton />} subtitle="Which ledger accounts the automatic postings of other modules use."
+        actions={ready && <Button icon={<AppstoreAddOutlined />} onClick={() => setApplying(true)}>Apply mapping set</Button>} />
       {body()}
+      {applying && <ApplyMappingSetModal canChange={context.state.data?.canHoldAccounts === true} onClose={() => setApplying(false)}
+        onApplied={() => { setApplying(false); setApplied((n) => n + 1); void form.reload(); }} />}
     </div>
   );
 }

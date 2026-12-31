@@ -15,6 +15,9 @@ public static class DocumentCatalogs
     /// <summary>Every extension the service can verify by signature (the setting may only narrow it).</summary>
     public static readonly IReadOnlyList<string> SupportedExtensions = ["pdf", "png", "jpg", "jpeg", "xlsx", "csv", "docx"];
 
+    /// <summary>The supported extensions that are images.</summary>
+    public static readonly IReadOnlyList<string> ImageExtensions = ["png", "jpg", "jpeg"];
+
     /// <summary>Attachments have no keys of their own (the owner decides); only the platform keys.</summary>
     public static IReadOnlyList<PermissionDeclaration> Permissions { get; } =
     [
@@ -35,6 +38,9 @@ public static class DocumentCatalogs
 public sealed class DocumentOptions
 {
     public const string SectionName = "Documents";
+
+    /// <summary>Owner types of the Accounting Engine (journals).</summary>
+    public const string AccountsOwnerPrefix = "accounts.";
 
     public StorageOptions Storage { get; set; } = new();
 
@@ -57,7 +63,44 @@ public sealed class DocumentOptions
     /// <summary>gRPC address of the Accounting Engine (DocumentOwner).</summary>
     public string EngineAddress { get; set; } = string.Empty;
 
+    /// <summary>
+    /// C5 (Y15, E-C5-5): gRPC address of the service that owns each owner-type prefix (<c>purchasing.</c> → Purchasing). The prefix
+    /// <c>accounts.</c> uses <see cref="EngineAddress"/> unless listed here; an owner type without a matching prefix is not found.
+    /// </summary>
+    public Dictionary<string, string> OwnerServices { get; set; } = new(StringComparer.Ordinal);
+
     public int CallTimeoutSeconds { get; set; } = 10;
+
+    /// <summary>Owner types that take images only (<see cref="DocumentCatalogs.ImageExtensions"/>) and get thumbnails.</summary>
+    public IList<string> ImageOwnerTypes { get; } = [];
+
+    public ThumbnailOptions Thumbnails { get; set; } = new();
+
+    public bool IsImageOwner(string ownerType) => ImageOwnerTypes.Contains(ownerType, StringComparer.Ordinal);
+
+    /// <summary>The prefix → address map in effect (<c>accounts.</c> from <see cref="EngineAddress"/> when not configured).</summary>
+    public IReadOnlyDictionary<string, string> EffectiveOwnerServices()
+    {
+        var map = new Dictionary<string, string>(OwnerServices, StringComparer.Ordinal);
+        map.TryAdd(AccountsOwnerPrefix, EngineAddress);
+        return map;
+    }
+}
+
+/// <summary>Thumbnails of image owners.</summary>
+public sealed class ThumbnailOptions
+{
+    /// <summary>Longest side in pixels.</summary>
+    public int Size { get; set; } = 256;
+
+    /// <summary>JPEG quality.</summary>
+    public int Quality { get; set; } = 80;
+
+    /// <summary>Larger images get no thumbnail (protects the memory of the service against decompression bombs).</summary>
+    public long MaxSourcePixels { get; set; } = 60_000_000;
+
+    /// <summary>Most owners answered in one request (a full page of a list).</summary>
+    public int MaxOwners { get; set; } = 100;
 }
 
 public sealed class StorageOptions
@@ -90,6 +133,9 @@ public interface IFileStore
     Task<Stream> OpenAsync(string key, CancellationToken cancellationToken);
 
     Task DeleteAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Stores (or replaces) the thumbnail of a stored file and returns its key.</summary>
+    Task<string> SaveThumbnailAsync(string key, byte[] content, CancellationToken cancellationToken);
 }
 
 public sealed class FileTooLargeException : Exception
@@ -108,6 +154,13 @@ public sealed class FileTooLargeException : Exception
         : base(message, innerException)
     {
     }
+}
+
+/// <summary>Makes thumbnails.</summary>
+public interface IThumbnailMaker
+{
+    /// <summary>A JPEG no larger than the configured size, upright; null when the content is no readable image or too large.</summary>
+    byte[]? Create(byte[] image);
 }
 
 public enum ScanVerdict
@@ -129,6 +182,9 @@ public sealed record OwnerAccess(bool Allowed, string? Reason, string? Message, 
 public interface IDocumentOwner
 {
     Task<OwnerAccess> CheckAsync(string ownerType, Guid ownerId, string action, CancellationToken cancellationToken);
+
+    /// <summary>Which of the owners the caller may view.</summary>
+    Task<IReadOnlyCollection<Guid>> FilterViewableAsync(string ownerType, IReadOnlyCollection<Guid> ownerIds, CancellationToken cancellationToken);
 }
 
 /// <summary>Effective upload settings of a company.</summary>
@@ -146,6 +202,9 @@ public interface IDocumentRepository
 
     /// <summary>Not removed documents of the owner (infected ones included, shown as blocked), newest first.</summary>
     Task<IReadOnlyList<StoredDocument>> ListActiveAsync(string ownerType, Guid ownerId, CancellationToken cancellationToken);
+
+    /// <summary>The same for several owners.</summary>
+    Task<IReadOnlyList<StoredDocument>> ListActiveAsync(string ownerType, IReadOnlyCollection<Guid> ownerIds, CancellationToken cancellationToken);
 
     /// <summary>Not removed, not infected documents of the owner (the per-owner cap).</summary>
     Task<int> CountActiveAsync(string ownerType, Guid ownerId, CancellationToken cancellationToken);

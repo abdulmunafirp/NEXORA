@@ -1,0 +1,63 @@
+// Operational services contract (Sales, Purchasing, Inventory): the records the Reporting service projects for the operational
+// reports (OperationalReports.md §1.1; Phase 4 C12, E-C12-1). One contract, one implementation per service over its own tables.
+// Service tokens only (sales.reporting.feed, purchasing.reporting.feed or inventory.reporting.feed, held by nexora-reporting);
+// user tokens are refused. Every read filters by the requested organisation. Read-only.
+// A record's json is the camelCase JSON of the same versioned integration event the service publishes for live changes
+// (e.g. Nexora.Contracts.IntegrationEvents.Sales.SalesDocumentRecordedV1), built by the same code, so a load and the live
+// events always agree. The kinds a service serves and their record types are listed in OperationalReports.md §1.1.
+// Versioning: breaking changes go into a new package (nexora.operations.v2); never renumber or reuse field numbers.
+// Ids are GUID strings; amounts are invariant decimal strings.
+// Author: admin@nexroa.com · Copyright (c) 2026 NEXORA
+syntax = "proto3";
+
+package nexora.operations.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Operations.V1";
+
+service ReportingFeed {
+  // Records of one kind in record id order after after_id, at most limit records (a full scan for a load or rebuild).
+  // When ids is not empty the paging is ignored and exactly those records of the organisation are returned (at most 5000
+  // ids; unknown ids are left out). An unknown kind is refused with INVALID_ARGUMENT.
+  rpc ListRecords (ListFeedRecordsRequest) returns (ListFeedRecordsReply);
+
+  // Aggregates of one kind for the Reporting reconciliation, one row per key (e.g. document type and branch).
+  rpc GetTotals (GetFeedTotalsRequest) returns (GetFeedTotalsReply);
+}
+
+message ListFeedRecordsRequest {
+  string organization_id = 1;
+  string kind = 2;
+  // Last record id of the previous page; empty for the first page.
+  string after_id = 3;
+  // Page size (1..5000; larger values are reduced to the server maximum).
+  int32 limit = 4;
+  repeated string ids = 5;
+}
+
+message FeedRecord {
+  string id = 1;
+  string json = 2;
+}
+
+message ListFeedRecordsReply {
+  repeated FeedRecord records = 1;
+  string last_id = 2;
+  bool has_more = 3;
+}
+
+message GetFeedTotalsRequest {
+  string organization_id = 1;
+  string kind = 2;
+}
+
+message FeedTotal {
+  // Kind-specific key, parts joined by '|' (e.g. "Invoice|<unit id>").
+  string key = 1;
+  int64 count = 2;
+  // Kind-specific sums in a fixed order (OperationalReports.md §1.5).
+  repeated string values = 3;
+}
+
+message GetFeedTotalsReply {
+  repeated FeedTotal totals = 1;
+}

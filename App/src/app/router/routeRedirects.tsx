@@ -29,3 +29,8 @@ export function LedgerRedirect() {
 export function TrialBalanceRedirect() {
   return <Navigate replace to={withQuery('/reports/trial-balance', translate(useLocation().search))} />;
 }
+
+/** /accounts/parties → Masters › Customers (Phase 4 C1, E-C1-7: the party master moved to the Party service). */
+export function PartiesRedirect() {
+  return <Navigate replace to="/masters/customers" />;
+}

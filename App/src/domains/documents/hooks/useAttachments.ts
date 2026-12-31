@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { useAsyncData } from '@/shared/hooks/useAsyncData';
-import { JOURNAL_OWNER, PENDING_POLL_MS } from '../models/documentModels';
+import { PENDING_POLL_MS } from '../models/documentModels';
 import { documentService } from '../services/documentService';
 
-/** Attachments of a journal; refreshed every few seconds while a file is still being checked. */
-export function useAttachments(journalId: string) {
-  const { state, reload } = useAsyncData((signal) => documentService.list(JOURNAL_OWNER, journalId, signal), [journalId]);
+/** Attachments of an owner (journal, supplier bill); refreshed every few seconds while a file is still being checked. */
+export function useAttachments(ownerType: string, ownerId: string) {
+  const { state, reload } = useAsyncData((signal) => documentService.list(ownerType, ownerId, signal), [ownerType, ownerId]);
   const pending = (state.data ?? []).some((d) => d.scanStatus === 'Pending');
   useEffect(() => {
     if (!pending) return undefined;

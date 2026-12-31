@@ -141,6 +141,26 @@ record.
 - **Development:** files under `%LOCALAPPDATA%\Nexora\documents`; the Development scanner marks every file Clean except
   one containing the EICAR test marker.
 
+## 6. Images and thumbnails (2026-12-27)
+
+Designs, item categories and main categories of Inventory carry images (`InventoryMasters.md` §1.9, §1.10).
+
+- **Image owners:** owner types in `Documents:ImageOwnerTypes` (`inventory.design`, `inventory.category`,
+  `inventory.main-category`) accept only `png`, `jpg`
+  and `jpeg` (400 `document.invalid`), in addition to the company's allowed types.
+- **Thumbnail:** made by the scan worker once the image is `Clean`: JPEG, longest side `Documents:Thumbnails:Size` (256 px), upright
+  (EXIF orientation), without the metadata of the original. Stored beside the file (`{key}.thumb`), key in `documents.thumbnail_key`
+  (migration `DocumentThumbnails`), deleted with the image and covered by the orphan sweep. Images above
+  `Documents:Thumbnails:MaxSourcePixels` (60 million) or unreadable ones keep no thumbnail; the scan result is not affected.
+- **`GET /api/v1/documents/thumbnails?ownerType=&ownerIds=&ownerIds=…&latestOnly=true`:** the newest image of up to
+  `Documents:Thumbnails:MaxOwners` (100) records in one request, or every image of one record (`latestOnly=false`). Answer:
+  `thumbnails` (owner, document, content type, base64 data) and `pendingOwnerIds` (still being checked). Records the caller may not
+  view are left out. Showing a thumbnail is **not** a download: no access-log entry, no audit record.
+- **Owner check:** `DocumentOwner.FilterViewable` (one call for all records), implemented by Inventory only; other owners answer
+  `Unimplemented`.
+- **Library:** SkiaSharp (MIT) with the Linux natives without system dependencies.
+- **Runtime test:** `InventoryMasters.Tests.ps1` IM-09.
+
 ## CLAUDE **Important**
 - Show the execution task plan (`Phase3_C9_Task_Plan.md`) before changing existing code; Engine, Notification,
   Contracts, gateway and App changes outside the new service need their own approval (E-C9-1..5).

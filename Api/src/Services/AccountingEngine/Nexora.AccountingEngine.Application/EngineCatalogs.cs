@@ -26,6 +26,7 @@ public static class EnginePermissions
     public const string PartyEdit = "accounts.party.edit";
     public const string PartyDeactivate = "accounts.party.deactivate";
     public const string PartyExport = "accounts.party.export";
+    public const string PartyMigrate = "accounts.party.migrate";
     public const string AllocationManage = "accounts.allocation.manage";
     public const string OpeningView = "accounts.opening.view";
     public const string OpeningEdit = "accounts.opening.edit";
@@ -50,6 +51,12 @@ public static class EnginePermissions
     /// <summary>Phase 3: the Reporting service's ledger feed (service tokens only).</summary>
     public const string LedgerFeed = "accounts.ledger.feed";
 
+    /// <summary>Phase 4 C6: a party's open items and the bank / cash accounts for operational payment screens (service tokens only).</summary>
+    public const string PayablesLookup = "accounts.payables.lookup";
+
+    /// <summary>Phase 4 C8b: the bank / cash accounts (and open items) for customer screens of the Sales service (service tokens only).</summary>
+    public const string ReceivablesLookup = "accounts.receivables.lookup";
+
     /// <summary>The permissions this service enforces (published to User Administration at startup).</summary>
     public static IReadOnlyList<PermissionDeclaration> Catalog { get; } =
     [
@@ -58,6 +65,7 @@ public static class EnginePermissions
         new(PartyEdit, "Edit customers and suppliers and see their full tax id."),
         new(PartyDeactivate, "Deactivate and reactivate customers and suppliers."),
         new(PartyExport, "Export the customer and supplier list."),
+        new(PartyMigrate, "Export the Phase 2B parties and switch a company to the Party service (held by the Party service's service identity)."),
         new(AllocationManage, "Allocate customer and supplier open items against each other and reverse allocations."),
         new(OpeningView, "View the company's opening balances."),
         new(OpeningEdit, "Enter and change the draft opening balances."),
@@ -92,6 +100,8 @@ public static class EnginePermissions
         new(TrialBalanceView, "View the trial balance."),
         new(TrialBalanceExport, "Export the trial balance."),
         new(LedgerFeed, "Read the posted ledger feed for reporting (held by the Reporting service's identity; refused for user tokens)."),
+        new(PayablesLookup, "Read a party's open items and the bank / cash accounts for payment screens (held by the Purchasing service's identity; refused for user tokens)."),
+        new(ReceivablesLookup, "Read a party's open items and the bank / cash accounts for customer screens (held by the Sales service's identity; refused for user tokens)."),
     ];
 }
 

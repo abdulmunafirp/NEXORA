@@ -150,7 +150,7 @@ None (keys come from the secret store).
 
 ### 1.4 Login
 #### Key Entities
-- **Login request:** `username` (1–100 characters), `password` (1–256 characters).
+- **Login request:** `username` (1–100 characters), `password` (1–256 characters), optional `rememberMe` (boolean, default `false`: longer session, §1.5).
 - **Login response:**
   - body: `accessToken`, `tokenType` = `Bearer`, `expiresIn` (seconds)
   - refresh token: only in the cookie (§1.5)
@@ -220,7 +220,7 @@ TableName :login_attempts
 1. `POST /api/auth/refresh` → hash the cookie value → load the token and its session with a row lock (`SELECT … FOR UPDATE`).
 2. **Valid** (token not consumed, revoked or expired; session active and within its absolute lifetime; user active):
    - mark the token consumed and insert its successor (`replaced_by_id`)
-   - extend the session's idle expiry (`now + 30 min`, capped at the absolute expiry)
+   - extend the session's idle expiry (`now + 30 min`, or the longer "Remember me" window, capped at the absolute expiry)
    - sign a new access token (the `org` comes from the session)
 
    Response 200 with the new cookie.
@@ -236,6 +236,10 @@ TableName :login_attempts
   - access token 15 min
   - session idle 30 min: each refresh token expires 30 min after issue, and refreshing extends the idle window
   - session absolute 10 h: the session cannot be refreshed past 10 h after login
+  - "Remember me" sign-in (`rememberMe: true`): idle 72 h and absolute 14 days (`Identity:RememberedSessionIdleHours`, `Identity:RememberedSessionAbsoluteDays`)
+    - the longer absolute lifetime of the session is the record of the choice, so every refresh keeps the longer idle window
+    - the forced password change carries the choice; the setup account always gets the standard lifetimes
+    - all revocation rules below apply unchanged; the login audit record has `rememberMe` in its metadata
 - **Revocation:** a session and all its refresh tokens are revoked on:
   - logout
   - reuse detection
@@ -263,7 +267,7 @@ TableName :user_sessions
 | created_at | Login time | timestamptz | Yes | now() | |
 | last_refreshed_at | Last successful refresh | timestamptz | No | | |
 | idle_expires_at | Session ends if not refreshed by then | timestamptz | Yes | | |
-| absolute_expires_at | Hard end of the session (login + 10 h) | timestamptz | Yes | | |
+| absolute_expires_at | Hard end of the session (login + 10 h; "Remember me": + 14 days) | timestamptz | Yes | | |
 | revoked_at | When the session was ended | timestamptz | No | | |
 | revoked_reason | `Logout`, `RefreshReuse`, `UserDeactivated`, `PasswordReset`, `PasswordChanged`, `AdminRevoked` | varchar(30) | No | | |
 | client_ip | Address at login | varchar(45) | No | | |
@@ -471,7 +475,7 @@ None.
 
 **Refresh, logout and sessions**
 - Refresh rotates the cookie. Presenting the previous refresh token again returns 401 and revokes the session, so the newest refresh token of that session is rejected as well.
-- A session cannot be refreshed after 30 minutes idle or 10 hours after login.
+- A session cannot be refreshed after 30 minutes idle or 10 hours after login ("Remember me": 72 hours idle or 14 days after login).
 - Logout makes the refresh cookie unusable; the response is 204 even without a cookie.
 - Refresh, logout and switch-organization without the CSRF header, or from a foreign origin, return 403.
 - Deactivating a user revokes their sessions within one event round trip. Their still-valid access token gets 403 on protected endpoints.

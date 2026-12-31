@@ -2,11 +2,15 @@ import type { CompanyStatus } from '../models/projectionModels';
 
 const STATUS_COLOR: Readonly<Record<CompanyStatus, string>> = { NotLoaded: 'default', Loading: 'processing', Live: 'success', Rebuilding: 'processing', Faulted: 'error' };
 const STATUS_LABEL: Readonly<Record<CompanyStatus, string>> = { NotLoaded: 'Not loaded', Loading: 'Loading', Live: 'Live', Rebuilding: 'Rebuilding', Faulted: 'Faulted' };
-const RUN_COLOR: Readonly<Record<string, string>> = { Running: 'processing', Completed: 'success', Matched: 'success', Drift: 'warning', Failed: 'error', NotRun: 'default' };
+const RUN_COLOR: Readonly<Record<string, string>> = { Running: 'processing', Completed: 'success', Matched: 'success', Drift: 'warning', Failed: 'error', NotRun: 'default', NotApplicable: 'default' };
 const LABEL: Readonly<Record<string, string>> = {
-  NotRun: 'Not run', InitialLoad: 'Initial load', Manual: 'Manual', Scheduled: 'Scheduled',
+  NotRun: 'Not run', NotApplicable: 'Not applicable', InitialLoad: 'Initial load', Manual: 'Manual', Scheduled: 'Scheduled',
   // C5 run kinds (C6 F5): register columns upgrade and allocation history copy.
   Upgrade: 'Upgrade', Allocation: 'Allocation',
+  // C12a operational runs and difference kinds (OperationalReports.md §1.3, §1.5).
+  OperationalLoad: 'Operational load', OperationalRebuild: 'Operational rebuild', OperationalDocument: 'Operational document', OperationalOrder: 'Operational order',
+  // C12b stock, karigar metal and board-rate difference kinds (OperationalReports.md §1.5).
+  OperationalStock: 'Operational stock', KarigarMetal: 'Karigar metal', BoardRate: 'Board rate',
 };
 
 export const companyStatusColor = (status: CompanyStatus): string => STATUS_COLOR[status];

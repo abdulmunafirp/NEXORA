@@ -18,6 +18,10 @@ export const reportService = {
   /** One report answer; `query` holds the API parameters exactly as the URL of the screen keeps them. */
   run: <T>(report: ReportKey, query: URLSearchParams, signal?: AbortSignal) => requestData<T>(`${BASE}/${reportApiPath(report)}?${query}`, withSignal(signal)),
 
+  /** C12b: a karigar's metal entries in a range (the karigar metal report's drawer). */
+  karigarEntries: <T>(partyId: string, query: URLSearchParams, signal?: AbortSignal) =>
+    requestData<T>(`${BASE}/karigar-metal/${encodeURIComponent(partyId)}/entries?${query}`, withSignal(signal)),
+
   /** Asked before a CSV / PDF file or the print view is produced: permission, scope and size check, audited (§2.4). */
   exportLog: (report: ReportKey, body: ReportExportRequest) =>
     requestData<ReportExportAnswer>(`${BASE}/${report}/export-log`, { method: 'POST', body }),

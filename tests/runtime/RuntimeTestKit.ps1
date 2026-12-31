@@ -39,6 +39,19 @@ $script:DocumentUrl            = 'http://localhost:7201'
 $script:DocumentProject        = Join-Path $NexoraApiRoot 'src\Services\Document\Nexora.Document.Api'
 $script:DocumentStorageDir     = Join-Path $script:TestRunDir 'documents'
 
+# Phase 4 C1: Party service (customer and supplier master, PartyMaster.md); gRPC PartyLookup on 7212.
+$script:PartyUrl               = 'http://localhost:7211'
+$script:PartyProject           = Join-Path $NexoraApiRoot 'src\Services\Party\Nexora.Party.Api'
+# Phase 4 C3: Inventory service (masters and board rates, InventoryMasters.md, BoardRates.md); gRPC RateService and CategoryLookup on 7222.
+$script:InventoryUrl           = 'http://localhost:7221'
+$script:InventoryProject       = Join-Path $NexoraApiRoot 'src\Services\Inventory\Nexora.Inventory.Api'
+# Phase 4 C5: Purchasing service (supplier bills, SupplierBills.md); gRPC DocumentOwner on 7232.
+$script:PurchasingUrl          = 'http://localhost:7231'
+$script:PurchasingProject      = Join-Path $NexoraApiRoot 'src\Services\Purchasing\Nexora.Purchasing.Api'
+# Phase 4 C8a: Sales service (price engine and sales orders, SalesOrders.md); gRPC DocumentOwner on 7242.
+$script:SalesUrl               = 'http://localhost:7241'
+$script:SalesProject           = Join-Path $NexoraApiRoot 'src\Services\Sales\Nexora.Sales.Api'
+
 <#
 .SYNOPSIS
     Start settings of the Document service in tests: the run's storage folder, the Development scanner, 1 s scan polling
@@ -126,7 +139,10 @@ function Wait-Until([scriptblock] $Condition, [int] $TimeoutSeconds = 60, [strin
 
 # ---- HTTP (curl.exe: reliable status/body handling on Windows PowerShell 5.1) -----------------
 function Invoke-Api([string] $Method, [string] $Url, [string] $Body = $null, [hashtable] $Headers = $null, [switch] $NoAuth) {
-    $curlArgs = @('-s', '-i', '-X', $Method)
+    # Body and headers go to files read as UTF-8: curl's console output would be decoded with the console code page, which
+    # garbles non-ASCII text (the mask character) when the run is started without a UTF-8 console (G3-C3 R-C3-e).
+    $stem = Join-Path $script:TestRunDir ("resp-{0}" -f [guid]::NewGuid().ToString('N'))
+    $curlArgs = @('-s', '-X', $Method, '-o', "$stem.body", '-D', "$stem.head")
     if (-not $NoAuth) { $curlArgs += @('-H', "Authorization: Bearer $script:Token") }
     if ($Headers) { foreach ($k in $Headers.Keys) { $curlArgs += @('-H', "${k}: $($Headers[$k])") } }
     if ($Body) {
@@ -135,12 +151,16 @@ function Invoke-Api([string] $Method, [string] $Url, [string] $Body = $null, [ha
         $curlArgs += @('-H', 'Content-Type: application/json', '--data-binary', "@$tmp")
     }
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    $raw = (& curl.exe @curlArgs $Url) -join "`n"
+    & curl.exe @curlArgs $Url | Out-Null
     $elapsed = $sw.ElapsedMilliseconds
     if ($Body) { Remove-Item $tmp -ErrorAction SilentlyContinue }
-    $parts = $raw -split "`n`r?`n", 2
-    $head = $parts[0]
-    $content = if ($parts.Count -gt 1) { $parts[1].Trim() } else { '' }
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $headText = if (Test-Path "$stem.head") { [IO.File]::ReadAllText("$stem.head", $utf8) } else { '' }
+    # The last header block is the final answer (an interim "100 Continue" block may precede it).
+    $head = @($headText -split "`r?`n`r?`n" | Where-Object { $_.Trim() }) | Select-Object -Last 1
+    if ($null -eq $head) { $head = '' }
+    $content = if (Test-Path "$stem.body") { [IO.File]::ReadAllText("$stem.body", $utf8).Trim() } else { '' }
+    Remove-Item "$stem.head", "$stem.body" -ErrorAction SilentlyContinue
     $json = $null
     if ($content.StartsWith('{')) { try { $json = $content | ConvertFrom-Json } catch { $json = $null } }
     [pscustomobject]@{
@@ -411,3 +431,139 @@ function Stop-TestService($Process) {
 }
 
 function Get-ServiceLog([string] $Name) { Get-Content (Join-Path $script:TestRunDir "$Name.log") -ErrorAction SilentlyContinue }
+
+# ---- Phase 4 C1: customers and suppliers through the Party service (PartyMaster.md) -----------
+# The Engine 2B write endpoints answer 410 party.moved for companies owned by the Party service (every company a run
+# creates), so the suites create and change parties through /api/v1/parties and wait for the Engine projection
+# (PartySnapshotV1 -> engine.parties.snapshot_version) before using the party on journals.
+
+# Permission keys of the Party service that match 2B party keys (the start-up move of User Administration grants the
+# same set to existing roles); suites add them to the roles of their test users.
+function Get-RtPartyPermissions([string[]] $Keys) {
+    $map = @{
+        'accounts.party.view'       = @('parties.customer.view', 'parties.supplier.view')
+        'accounts.party.create'     = @('parties.customer.create', 'parties.supplier.create')
+        'accounts.party.edit'       = @('parties.customer.edit', 'parties.supplier.edit', 'parties.taxid.reveal')
+        'accounts.party.deactivate' = @('parties.customer.deactivate', 'parties.supplier.deactivate')
+        'accounts.party.export'     = @('parties.customer.export', 'parties.supplier.export')
+        'accounts.party.migrate'    = @('parties.migration.run')
+    }
+    $all = [Collections.Generic.List[string]]::new()
+    foreach ($k in $Keys) {
+        if (-not $all.Contains($k)) { $all.Add($k) }
+        if ($map.ContainsKey($k)) { foreach ($n in $map[$k]) { if (-not $all.Contains($n)) { $all.Add($n) } } }
+    }
+    # Callers wrap the result in @(...); a unary comma here would nest the array (400 from the role API).
+    return $all.ToArray()
+}
+
+# A 2B-shaped party body (top-level creditDays / creditLimit, phone, taxId) as a Party service PartyInput.
+function ConvertTo-RtPartyInput($Party) {
+    $pin = [ordered]@{}
+    $terms = [ordered]@{ creditDays = 0 }
+    $hasTerms = $false
+    foreach ($k in @($Party.Keys)) {
+        switch ($k) {
+            'creditDays'  { $terms.creditDays = $Party[$k] }
+            'creditLimit' { $terms.creditLimit = $Party[$k] }
+            'phone'       { $pin.mobile = $Party[$k] }
+            'taxId'       { $pin.otherTaxId = $Party[$k] }
+            'terms'       { $hasTerms = $true; $pin.terms = $Party[$k] }
+            default       { $pin[$k] = $Party[$k] }
+        }
+    }
+    if (-not $hasTerms) { $pin.terms = $terms }
+    if ($pin.partyType -in 'Supplier', 'Both' -and -not $pin.supplierType) { $pin.supplierType = 'Trade' }
+    # 2B parties had no place of supply; an unregistered party needs one (PartyMaster.md §1.2): 32 = Kerala (active, SGST).
+    if (-not $pin.Contains('stateCode') -and -not $pin.gstin -and $pin.registrationType -notin 'Consumer', 'Overseas') { $pin.stateCode = '32' }
+    $pin
+}
+
+# Waits until the Engine holds the party at least at the given snapshot version (max 15 s).
+function Wait-RtPartyProjection([string] $PartyId, [long] $Version) {
+    Wait-Until {
+        $v = Get-SqlScalar "select snapshot_version from engine.parties where id = '$PartyId';" 'nexora_acct_engine'
+        $v -and [long]$v -ge $Version
+    } 15 "Engine projection of party $PartyId (version $Version)"
+}
+
+function Invoke-RtPartyApi($User, [string] $Method, [string] $Url, $Body = $null) {
+    $json = if ($null -eq $Body) { $null } else { $Body | ConvertTo-Json -Compress -Depth 8 }
+    if ($null -eq $User) { return Invoke-Api $Method $Url $json }
+    Invoke-Api $Method $Url $json @{ Authorization = "Bearer $($User.Token)" } -NoAuth
+}
+
+# Creates a party through the Party service as the user (the bootstrap admin when $User is $null); on 201 waits for
+# the Engine projection. Returns the response, so callers keep asserting .Code and reading .Json.data.id.
+function New-RtParty($User, $Party) {
+    $r = Invoke-RtPartyApi $User POST "$GatewayUrl/api/v1/parties" (ConvertTo-RtPartyInput $Party)
+    if ($r.Code -eq 201) { Wait-RtPartyProjection $r.Json.data.id ([long]$r.Json.data.snapshotVersion) }
+    $r
+}
+
+# The current state of a party (Party service) as a PartyInput; tax ids are read through the audited reveal endpoint
+# only when the party has any.
+function Get-RtPartyInput($User, [string] $PartyId) {
+    $g = Invoke-RtPartyApi $User GET "$GatewayUrl/api/v1/parties/$PartyId"
+    Assert-Equal 200 $g.Code "party $PartyId ($($g.Body))"
+    $p = $g.Json.data
+    $pin = [ordered]@{
+        code = $p.code; name = $p.name; partyType = $p.partyType; supplierType = $p.supplierType; category = $p.category
+        email = $p.email; mobile = $p.mobile; notes = $p.notes; registrationType = $p.registrationType; stateCode = $p.stateCode
+        terms = [ordered]@{ creditDays = $p.terms.creditDays; creditLimit = $p.terms.creditLimit; defaultPaymentMode = $p.terms.defaultPaymentMode
+                            earlyDiscountPercent = $p.terms.earlyDiscountPercent; earlyDiscountDays = $p.terms.earlyDiscountDays }
+        receivableAccountId = $p.receivableAccountId; payableAccountId = $p.payableAccountId
+        receivableAccountIds = @($p.receivableAccountIds); payableAccountIds = @($p.payableAccountIds)
+        addresses = @($p.addresses | ForEach-Object { [ordered]@{ addressTypeCode = $_.addressTypeCode; line1 = $_.line1; line2 = $_.line2; city = $_.city; region = $_.region; postalCode = $_.postalCode; countryCode = $_.countryCode } })
+        contacts = @($p.contacts | ForEach-Object { [ordered]@{ name = $_.name; role = $_.role; mobile = $_.mobile; email = $_.email; isPrimary = $_.isPrimary } })
+        branchUnitIds = @($p.branchUnitIds)
+    }
+    if ($p.displayName -and $p.displayName -ne $p.name) { $pin.displayName = $p.displayName }
+    if ($p.gstinMasked -or $p.panMasked -or $p.otherTaxIdMasked) {
+        $t = Invoke-RtPartyApi $User GET "$GatewayUrl/api/v1/parties/$PartyId/tax-details"
+        Assert-Equal 200 $t.Code "tax details of $PartyId ($($t.Body))"
+        $pin.gstin = $t.Json.data.gstin; $pin.pan = $t.Json.data.pan; $pin.otherTaxId = $t.Json.data.otherTaxId
+    }
+    [pscustomobject]@{ Input = $pin; RowVersion = $p.rowVersion }
+}
+
+# Changes a party through the Party service: the current state with the given fields replaced (2B names such as
+# creditDays are accepted); on 200 waits for the Engine projection. Returns the response.
+function Set-RtParty($User, [string] $PartyId, $Changes) {
+    $current = Get-RtPartyInput $User $PartyId
+    $pin = $current.Input
+    foreach ($k in @($Changes.Keys)) {
+        switch ($k) {
+            'creditDays'  { $pin.terms.creditDays = $Changes[$k] }
+            'creditLimit' { $pin.terms.creditLimit = $Changes[$k] }
+            default       { $pin[$k] = $Changes[$k] }
+        }
+    }
+    $r = Invoke-RtPartyApi $User PUT "$GatewayUrl/api/v1/parties/$PartyId" @{ party = $pin; rowVersion = $current.RowVersion }
+    if ($r.Code -eq 200) { Wait-RtPartyProjection $PartyId ([long]$r.Json.data.snapshotVersion) }
+    $r
+}
+
+# Deactivates or reactivates a party through the Party service; on 200 waits for the Engine projection.
+function Set-RtPartyStatus($User, [string] $PartyId, [bool] $Active) {
+    $g = Invoke-RtPartyApi $User GET "$GatewayUrl/api/v1/parties/$PartyId"
+    Assert-Equal 200 $g.Code "party $PartyId ($($g.Body))"
+    $action = if ($Active) { 'reactivate' } else { 'deactivate' }
+    $r = Invoke-RtPartyApi $User POST "$GatewayUrl/api/v1/parties/$PartyId/$action" @{ rowVersion = $g.Json.data.rowVersion }
+    if ($r.Code -eq 200) { Wait-RtPartyProjection $PartyId ([long]$r.Json.data.snapshotVersion) }
+    $r
+}
+
+# Puts the user's current company back into Engine mode (Phase 2B parties) through the Development hook of the Engine
+# (Harness:Enabled; needs accounts.party.migrate). The 2B suites (Parties, ControlAccounts) keep covering the 2B
+# endpoints, which stay live for companies that are not migrated yet. Call it after the company has its financial year
+# (the Engine knows the company then) and before the first party is created.
+function Set-RtEngineOwnedParties($User) {
+    $r = Invoke-RtPartyApi $User POST "$EngineUrl/api/v1/accounts/parties/test/engine-mode"
+    Assert-Equal 200 $r.Code "engine-mode hook ($($r.Body))"
+    Assert-Equal 'Engine' $r.Json.data.mode 'company in Engine mode'
+    # The Party service learns it through its own Development-only hook (the Engine's mode is the source of truth).
+    $p = Invoke-RtPartyApi $User POST "$PartyUrl/api/v1/parties/test/engine-mode"
+    Assert-Equal 200 $p.Code "party engine-mode hook ($($p.Body))"
+    Assert-Equal 'Pending|False' "$($p.Json.data.state)|$($p.Json.data.migrated)" 'Party service no longer owns the company'
+}

@@ -5,9 +5,11 @@ import type { PagedResult } from '@/shared/api/apiTypes';
 /** Report keys of the viewer (also the `export-log` keys and the route names under /reports). */
 export type ReportKey =
   | 'trial-balance' | 'profit-and-loss' | 'balance-sheet' | 'cash-flow' | 'general-ledger' | 'account-ledger'
-  | 'journal-register' | 'voucher-register' | 'transaction-summary' | 'receivable-ageing' | 'payable-ageing' | 'receivable-statement' | 'payable-statement';
+  | 'journal-register' | 'voucher-register' | 'transaction-summary' | 'receivable-ageing' | 'payable-ageing' | 'receivable-statement' | 'payable-statement'
+  | 'sales-register' | 'purchase-register' | 'gst-summary' | 'order-book'
+  | 'stock-summary' | 'stock-ledger' | 'karigar-metal' | 'board-rate-history';
 
-export type ReportFamily = 'statements' | 'ledger' | 'registers' | 'receivables' | 'payables';
+export type ReportFamily = 'statements' | 'ledger' | 'registers' | 'receivables' | 'payables' | 'sales' | 'purchases' | 'gst' | 'stock';
 
 export const REPORT_FAMILY: Readonly<Record<ReportKey, ReportFamily>> = {
   'trial-balance': 'statements',
@@ -23,6 +25,14 @@ export const REPORT_FAMILY: Readonly<Record<ReportKey, ReportFamily>> = {
   'receivable-statement': 'receivables',
   'payable-ageing': 'payables',
   'payable-statement': 'payables',
+  'sales-register': 'sales',
+  'order-book': 'sales',
+  'purchase-register': 'purchases',
+  'gst-summary': 'gst',
+  'stock-summary': 'stock',
+  'stock-ledger': 'stock',
+  'board-rate-history': 'stock',
+  'karigar-metal': 'purchases',
 };
 
 export const REPORT_TITLES: Readonly<Record<ReportKey, string>> = {
@@ -39,6 +49,14 @@ export const REPORT_TITLES: Readonly<Record<ReportKey, string>> = {
   'payable-ageing': 'Payable ageing',
   'receivable-statement': 'Customer statement',
   'payable-statement': 'Supplier statement',
+  'sales-register': 'Sales register',
+  'purchase-register': 'Purchase register',
+  'gst-summary': 'GST summary',
+  'order-book': 'Order book',
+  'stock-summary': 'Stock summary',
+  'stock-ledger': 'Stock ledger',
+  'karigar-metal': 'Karigar metal balances',
+  'board-rate-history': 'Board-rate history',
 };
 
 /**
@@ -64,6 +82,10 @@ export const ReportViewerPermissions = {
   layoutView: 'reports.layout.view',
   layoutConfigure: 'reports.layout.configure',
   projectionView: 'reports.projection.view',
+  salesView: 'reports.sales.view',
+  purchasesView: 'reports.purchases.view',
+  gstView: 'reports.gst.view',
+  stockView: 'reports.stock.view',
 } as const;
 
 export const exportPermission = (family: ReportFamily) => `reports.${family}.export`;
@@ -171,6 +193,72 @@ export interface ReportForm {
   readonly classifications: readonly ReportFormClassification[];
   /** Distinct customer / supplier categories of the company (ageing filter). */
   readonly partyCategories: readonly string[];
+  /** Item categories of the projected documents (sales / purchases / GST screens only; C12a). */
+  readonly categories?: readonly ReportFormCategory[] | null;
+  /** Inventory reference lists (stock, karigar and board-rate screens only; C12b). */
+  readonly inventory?: InventoryReference | null;
+  /** Karigars with metal entries (karigar metal screen only; C12b). */
+  readonly karigars?: readonly ReportFormParty[] | null;
+  /** Load status of the operational data (operational reports only); the lists are complete once it is Live or Rebuilding. */
+  readonly operationalStatus?: string | null;
+}
+
+export interface InventoryMetal {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly active: boolean;
+}
+
+export interface InventoryPurity {
+  readonly id: string;
+  readonly metalId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly purityPercent: number;
+  readonly isBasis: boolean;
+  readonly sortOrder: number;
+  readonly active: boolean;
+}
+
+export interface InventoryCategory {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly active: boolean;
+  readonly mainCategoryId: string | null;
+  readonly mainCategoryCode: string | null;
+  readonly mainCategoryName: string | null;
+}
+
+export interface InventoryLocation {
+  readonly id: string;
+  readonly unitId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly locationType: string;
+  readonly partyId: string | null;
+  readonly active: boolean;
+}
+
+/** The Inventory reference copies Reporting keeps (names of the stock reports and their filter lists). */
+export interface InventoryReference {
+  readonly metals: readonly InventoryMetal[];
+  readonly purities: readonly InventoryPurity[];
+  readonly categories: readonly InventoryCategory[];
+  readonly locations: readonly InventoryLocation[];
+}
+
+/** An item category of the operational reports' category filter. */
+export interface ReportFormCategory {
+  readonly id: string;
+  readonly code: string;
+  /** Null while Reporting does not know the category yet. */
+  readonly name: string | null;
+  readonly mainCategoryId: string | null;
+  readonly mainCategoryCode: string | null;
+  readonly mainCategoryName: string | null;
 }
 
 export interface ReportFormParty {

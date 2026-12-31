@@ -92,7 +92,8 @@ public sealed class ReportsController(IMessageBus bus) : ApiControllerBase
         };
 
         var query = new GetDashboard(from, to, unitIds, await Holds(ReportingPermissions.StatementsView), await Holds(ReportingPermissions.RegistersView),
-            await Holds(ReportingPermissions.ReceivablesView), await Holds(ReportingPermissions.PayablesView));
+            await Holds(ReportingPermissions.ReceivablesView), await Holds(ReportingPermissions.PayablesView), await Holds(ReportingPermissions.SalesView),
+            await Holds(ReportingPermissions.StockView), await Holds(ReportingPermissions.PurchasesView), await Holds(ReportingPermissions.InventoryCostView));
         return OkResponse(await bus.InvokeAsync<DashboardDto>(query, cancellationToken));
     }
 }

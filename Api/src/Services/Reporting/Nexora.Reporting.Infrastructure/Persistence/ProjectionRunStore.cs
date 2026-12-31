@@ -17,8 +17,14 @@ public sealed class ProjectionRunStore(ReportingDbContext context) : IProjection
 
     public void Add(ReconciliationRun run) => context.ReconciliationRuns.Add(run);
 
+    // C12a: the ledger status shows ledger runs only; the operational card its own latest run.
     public Task<RebuildRun?> LatestRebuildAsync(Guid organizationId, CancellationToken cancellationToken) =>
-        context.RebuildRuns.AsNoTracking().Where(r => r.OrganizationId == organizationId).OrderByDescending(r => r.RequestedAt).FirstOrDefaultAsync(cancellationToken);
+        context.RebuildRuns.AsNoTracking().Where(r => r.OrganizationId == organizationId && RebuildKinds.Ledger.Contains(r.Kind))
+            .OrderByDescending(r => r.RequestedAt).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<RebuildRun?> LatestOperationalRunAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        context.RebuildRuns.AsNoTracking().Where(r => r.OrganizationId == organizationId && RebuildKinds.Operational.Contains(r.Kind))
+            .OrderByDescending(r => r.RequestedAt).FirstOrDefaultAsync(cancellationToken);
 
     public Task<ReconciliationRun?> LatestReconciliationAsync(Guid organizationId, CancellationToken cancellationToken) =>
         context.ReconciliationRuns.AsNoTracking().Where(r => r.OrganizationId == organizationId).OrderByDescending(r => r.StartedAt).FirstOrDefaultAsync(cancellationToken);

@@ -73,6 +73,7 @@ internal sealed class AccountingEventMappingConfiguration : IEntityTypeConfigura
         builder.Property(m => m.AccountRole).HasMaxLength(30);
         builder.Property(m => m.PartyCategory).HasMaxLength(AccountingEventMapping.DimensionMaxLength);
         builder.Property(m => m.PaymentMethod).HasMaxLength(AccountingEventMapping.DimensionMaxLength);
+        builder.Property(m => m.ItemCategory).HasMaxLength(AccountingEventMapping.DimensionMaxLength);
         builder.Property(m => m.Active).HasDefaultValue(true).HasSentinel(true);
         builder.Property(m => m.RowVersion).IsRowVersion();
         builder.HasIndex(m => new { m.OrganizationId, m.EventCode });

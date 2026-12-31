@@ -152,14 +152,14 @@ public static partial class SettingValueRules
 }
 
 /// <summary>
-/// Numbering formats (ConfigurationSettings.md §1.1): tokens <c>{TYPE}</c>, <c>{FY}</c>, <c>{YYYY}</c>, <c>{MM}</c>,
+/// Numbering formats (ConfigurationSettings.md §1.1): tokens <c>{TYPE}</c>, <c>{FY}</c>, <c>{FY:yy-yy}</c> (financial year as <c>26-27</c>, Phase 4), <c>{YYYY}</c>, <c>{MM}</c>,
 /// <c>{BRANCH}</c>, exactly one <c>{SEQ:n}</c> with n 3–10; literals only letters, digits, <c>-</c>, <c>/</c>,
 /// <c>_</c>. Only the format is stored; gapless sequences are the Accounting Engine's job (Phase 2, D11).
 /// </summary>
 public static partial class NumberingFormat
 {
     public const int MaxLength = 100;
-    private static readonly string[] Tokens = ["TYPE", "FY", "YYYY", "MM", "BRANCH"];
+    private static readonly string[] Tokens = ["TYPE", "FY", "FY:yy-yy", "YYYY", "MM", "BRANCH"];
 
     /// <summary>The first broken rule, or null when the format is valid.</summary>
     public static string? Check(string format)
@@ -209,6 +209,7 @@ public static partial class NumberingFormat
                 null => part.Text,
                 "TYPE" => type,
                 "FY" or "YYYY" => year.ToString(CultureInfo.InvariantCulture),
+                "FY:yy-yy" => $"{year % 100:00}-{(year + 1) % 100:00}",
                 "MM" => month.ToString("00", CultureInfo.InvariantCulture),
                 "BRANCH" => branch,
                 _ => sequence.ToString(CultureInfo.InvariantCulture).PadLeft(int.Parse(SequencePattern().Match(part.Token).Groups[1].Value, CultureInfo.InvariantCulture), '0'),

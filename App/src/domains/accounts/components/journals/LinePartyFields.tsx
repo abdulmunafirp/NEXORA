@@ -27,7 +27,7 @@ export function LinePartyFields({ line, index, controlKind, parties, editor }: L
     <div className="grid grid-cols-1 gap-2 md:col-span-full md:grid-cols-[32px_2fr_1fr_1fr_32px]">
       <span />
       <Select showSearch optionFilterProp="label" value={line.partyId} placeholder={`${who} (required)`} aria-label={`${who} of line ${index + 1}`}
-        status={line.partyId ? '' : 'warning'} options={partyOptions(parties, controlKind)} notFoundContent={`No active ${who.toLowerCase()} – create one in Customers and suppliers`}
+        status={line.partyId ? '' : 'warning'} options={partyOptions(parties, controlKind)} notFoundContent={`No active ${who.toLowerCase()} – create one in Masters › ${who === 'Customer' ? 'Customers' : 'Suppliers and karigars'}`}
         onChange={(value: string) => editor.setLine(line.key, { partyId: value })} />
       <Input value={line.documentRef} maxLength={DOCUMENT_REF_MAX} placeholder="Invoice / document no." aria-label={`Document reference of line ${index + 1}`}
         onChange={(e) => editor.setLine(line.key, { documentRef: e.target.value })} />

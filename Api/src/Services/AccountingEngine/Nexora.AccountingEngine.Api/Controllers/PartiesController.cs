@@ -114,3 +114,24 @@ public sealed class OpenItemsController(IMessageBus bus) : ApiControllerBase
     public async Task<ActionResult<ApiResponse<IReadOnlyList<OpenItemVerifyDto>>>> Verify([FromQuery] Guid? accountId, CancellationToken cancellationToken) =>
         OkResponse(await bus.InvokeAsync<IReadOnlyList<OpenItemVerifyDto>>(new VerifyOpenItems(accountId), cancellationToken));
 }
+
+/// <summary>
+/// Development-only hook of the runtime tests (Phase4_C1_Task_Plan.md §5, PM-12 / PM-13; P2B-Q13 harness rule): puts the
+/// session's company back in <c>Engine</c> mode. Answers 404 unless <c>Harness:Enabled</c> is true and the environment is
+/// Development; not routed through the gateway.
+/// </summary>
+[Route("api/v1/accounts/parties/test")]
+public sealed class PartyMasterHarnessController(IMessageBus bus, IConfiguration configuration, IWebHostEnvironment environment) : ApiControllerBase
+{
+    [HttpPost("engine-mode")]
+    [HasPermission(EnginePermissions.PartyMigrate)]
+    public async Task<IActionResult> EngineMode(CancellationToken cancellationToken)
+    {
+        if (!configuration.GetValue<bool>("Harness:Enabled") || !environment.IsDevelopment())
+        {
+            return NotFound();
+        }
+
+        return Ok(ApiResponse.Ok(await bus.InvokeAsync<PartyMasterModeDto>(new ResetPartyMasterForTests(), cancellationToken)));
+    }
+}

@@ -100,6 +100,81 @@ export interface Dashboard {
   readonly recentPostings: readonly RecentPosting[] | null;
   readonly hiddenWidgets: readonly string[];
   readonly meta: ReportMeta;
+  readonly sales?: SalesWidget | null;
+  readonly boardRates?: BoardRatesWidget | null;
+  readonly overdueOrders?: OverdueOrdersWidget | null;
+  readonly stockByKarat?: readonly StockByKarat[] | null;
+  readonly metalWithKarigars?: readonly MetalWithKarigars[] | null;
+  /** The company's operational data is still being loaded: the operational widgets are not shown yet. */
+  readonly operationalDataPending?: boolean;
+  /** Stock values are hidden (no inventory.cost.view). */
+  readonly costHidden?: boolean;
+}
+
+// ---- C12b operational widgets (OperationalReports.md §3) -------------------------------------------------------------
+
+export interface SalesPoint {
+  readonly label: string;
+  readonly from: string;
+  readonly to: string;
+  readonly total: number;
+}
+
+export interface SalesWidget {
+  readonly total: number;
+  readonly taxable: number;
+  readonly netWeight: number;
+  readonly fineWeight: number;
+  readonly invoices: number;
+  readonly returns: number;
+  readonly points: readonly SalesPoint[];
+}
+
+export interface BoardRateTile {
+  readonly purityId: string;
+  readonly purityCode: string;
+  readonly isBasis: boolean;
+  readonly rate: number | null;
+  readonly previous: number | null;
+  readonly change: number | null;
+}
+
+export interface BoardRatesWidget {
+  readonly metalId: string;
+  readonly metalCode: string;
+  readonly asOf: string;
+  readonly rates: readonly BoardRateTile[];
+}
+
+export interface OverdueOrder {
+  readonly orderId: string;
+  readonly number: string;
+  readonly partyName: string;
+  readonly promisedDate: string;
+  readonly daysOverdue: number;
+}
+
+export interface OverdueOrdersWidget {
+  readonly count: number;
+  readonly advanceHeld: number;
+  readonly top: readonly OverdueOrder[];
+}
+
+export interface StockByKarat {
+  readonly purityId: string | null;
+  readonly purityCode: string | null;
+  readonly pieces: number;
+  readonly netWeight: number;
+  readonly fineWeight: number;
+  readonly value: number | null;
+}
+
+export interface MetalWithKarigars {
+  readonly metalId: string;
+  readonly metalCode: string | null;
+  readonly drFineBalance: number;
+  readonly owedFine: number;
+  readonly oldestOpenDays: number | null;
 }
 
 /** The applied filter: resolved dates and the chosen branches. */

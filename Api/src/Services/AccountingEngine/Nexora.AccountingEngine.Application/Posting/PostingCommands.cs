@@ -6,6 +6,7 @@ using Nexora.AccountingEngine.Application.Parties;
 using Nexora.AccountingEngine.Application.Vouchers;
 using Nexora.AccountingEngine.Domain.Journals;
 using Nexora.AccountingEngine.Domain.Ledger;
+using Nexora.AccountingEngine.Domain.Parties;
 using Nexora.BuildingBlocks.Application.Abstractions;
 using Nexora.BuildingBlocks.Application.Auditing;
 using Nexora.BuildingBlocks.Application.Exceptions;
@@ -39,7 +40,10 @@ public sealed class PostingRoutine(
     /// <param name="ws">The journal workspace (actor, repository, audit).</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <param name="yearEnd">Year-end saga only: the Closing journal or its reversal may post into the SoftClosed last period.</param>
-    public async Task<string> PostAsync(Journal journal, IPostingTransaction transaction, PostingSettings settings, JournalWorkspace ws, CancellationToken cancellationToken, bool yearEnd = false)
+    /// <param name="afterOpenItems">Auto journals of accounting events (C6): applies the event's allocations to the open items just created.</param>
+    /// <param name="partyItemKind">Auto journals of accounting events (C6b): kind of the party open items (e.g. <c>CreditNote</c>), or null for the rule.</param>
+    public async Task<string> PostAsync(Journal journal, IPostingTransaction transaction, PostingSettings settings, JournalWorkspace ws, CancellationToken cancellationToken, bool yearEnd = false,
+        Func<IReadOnlyList<OpenItem>, Task>? afterOpenItems = null, string? partyItemKind = null)
     {
         SubmissionChecks.EnsureStructure(journal);
         var facts = await SubmissionChecks.EnsureAccountsAsync(journal, chart, cancellationToken);
@@ -59,8 +63,13 @@ public sealed class PostingRoutine(
         ws.Repository.Add(journal.Post(number, ws.Actor, ws.ActorId, ws.Now));
         var entries = GlEntry.For(journal, ws.Actor, ws.Now);
         await transaction.AddEntriesAsync(entries, period.StartDate, period.EndDate, ws.Now, cancellationToken);
-        var created = await openItems.WriteAsync(journal, facts, ws.Actor, ws.Now, cancellationToken);
+        var created = await openItems.WriteAsync(journal, facts, ws.Actor, ws.Now, cancellationToken, partyItemKind);
         await voucherAllocations.ApplyAtPostingAsync(journal, created, cancellationToken);
+        if (afterOpenItems is not null)
+        {
+            await afterOpenItems(created);
+        }
+
         await publisher.PublishAsync(new JournalPostedV1(journal.Id, number, journal.JournalType, journal.JournalDate, period.PeriodId, period.YearId, journal.OrganizationUnitId,
             journal.CurrencyCode, journal.BaseTotalDebit, entries.Select(e => e.LedgerAccountId).Distinct().ToList(), journal.ReversalOfJournalId, journal.SourceModule,
             journal.SourceDocumentType, journal.SourceDocumentId) { OrganizationId = journal.OrganizationId, UserId = ws.Actor });
@@ -173,6 +182,13 @@ public static class PostJournalHandler
         }
 
         var journal = await JournalRules.RequireAsync(ws.Repository, company.Id, command.Id, cancellationToken);
+        if (journal.Status != JournalStatuses.Approved
+            && await PostingRules.StoredAsync(store, command.Id, PostingActions.Post, cancellationToken) is { } justPosted)
+        {
+            // A concurrent post committed between the first check and this read: return its stored result, not 409.
+            return justPosted;
+        }
+
         EnsureApproved(journal);
         await PostingRules.EnsureSegregationAsync(journal, ws, cancellationToken);
         var config = await settings.GetAsync(company.Id, cancellationToken);
@@ -220,6 +236,13 @@ public static class ReverseJournalHandler
         }
 
         var original = await JournalRules.RequireAsync(ws.Repository, company.Id, command.Id, cancellationToken);
+        if ((!original.IsReversible || original.RowVersion != command.RowVersion)
+            && await PostingRules.StoredAsync(store, command.Id, PostingActions.Reverse, cancellationToken) is { } justReversed)
+        {
+            // A concurrent reversal committed between the first check and this read: return its stored result, not 409.
+            return justReversed;
+        }
+
         EnsureReversible(original);
         if (original.RowVersion != command.RowVersion)
         {

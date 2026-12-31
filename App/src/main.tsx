@@ -1,5 +1,8 @@
-import '@fontsource-variable/roboto';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/quicksand';
+import '@fontsource/julius-sans-one';
 import './styles/index.css';
+import './styles/modern.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';

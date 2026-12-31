@@ -3,7 +3,7 @@
 | Item | Value |
 |---|---|
 | Project | NEXORA — Enterprise Resource Planning platform |
-| Document | Implementation Plan (v1.3, 2026-11-17: D1 revised — forms login + JWT bearer in the NEXORA Identity Service; Keycloak, external IdP and OIDC/OAuth login removed per `docs/requirements/next_step.md`) |
+| Document | Implementation Plan (v1.4, 2026-12-14: Phase 4 detailed for the client's jewellery business from `docs/Customer/` — Party, Inventory, Purchasing, Sales services; decisions P4-Q1..Q26 accepted, see `Phase4_Implementation_Plan.md`. v1.3, 2026-11-17: D1 revised — forms login + JWT bearer in the NEXORA Identity Service; Keycloak, external IdP and OIDC/OAuth login removed per `docs/requirements/next_step.md`) |
 | Date | 2026-11-14 |
 | Author | NEXORA@nexora.com |
 | Copyright | © 2026 NEXORA. All rights reserved. |
@@ -151,8 +151,12 @@ D:\YOA
 | **Reporting** | Read-optimised projections: balances, GL lines, registers, AR/AP ageing | `nexora_reporting` (D5) | REST (reports, export) | 3 |
 | **Notification** | Email and in-app notifications, templates | `nexora_notification` | consumes `NotificationRequestedV1` | 3 |
 | **Document** | File storage metadata, attachments | `nexora_document` + object storage | REST | 3 |
+| **Party** | Customers, suppliers, karigars (job workers), tax details, terms, KYC, control accounts; master of the parties formerly in the Engine (P4-Q1) | `nexora_party` | REST, gRPC `PartyLookup`, events | 4 |
+| **Inventory** | Metals, purities, item categories, designs, locations, **board rates** (P4-Q3), tagged pieces, metal lots, stock movements, valuation | `nexora_inventory` | REST, gRPC `RateService`, `StockService`, accounting events | 4 |
+| **Purchasing** | Supplier bills, purchase returns, supplier payments (money / fine-gold weight), karigar job work and metal account | `nexora_purchasing` | REST, gRPC `MetalAccount`, accounting events | 4 |
+| **Sales** | Sales orders (rate-fixed / unfixed), sales invoices with tenders, returns, customer receipts | `nexora_sales` | REST, accounting events | 4 |
 | **Payment Integration** | Payment gateway integration | `nexora_payment` | REST, events | 5 |
-| Inventory / Purchasing / Sales / Payroll / Manufacturing | Operational modules | One database each | REST, publish accounting events | 4–5 |
+| Payroll / Manufacturing | Operational modules | One database each | REST, publish accounting events | 5 |
 
 Internal service ports, connection strings, broker and Redis endpoints all come from **environment variables / appsettings**. None are hardcoded.
 
@@ -397,7 +401,12 @@ Draft ──Submit──▶ Submitted ──(Workflow starts)──▶ UnderAppr
 | `FinancialPeriodStatusChangedV1` | AcctConfig | Engine, Reporting, operational modules |
 | `AccountingPostingCompletedV1/FailedV1` | Engine | Source modules |
 | `NotificationRequestedV1` (command) | Any | Notification |
-| `SalesInvoicePostedV1`, `PurchaseInvoicePostedV1`, `CustomerAdvanceReceivedV1`, `StockReceiptPostedV1`, `StockIssuePostedV1`, `PayrollProcessedV1`, … | Operational modules (Phase 4+) | Engine |
+| `PartyCreatedV1/UpdatedV1/StatusChangedV1` (publisher moves from the Engine to Party in Phase 4), `PartySnapshotV1` | Party | Engine (sub-ledger projection), Sales, Purchasing, Reporting |
+| `BoardRateChangedV1` | Inventory | Reporting, Sales, Purchasing |
+| `SalesOrderConfirmedV1`, `SalesInvoicePostedV1`, `SalesReturnPostedV1` (operational) | Sales | Purchasing (job order), Inventory (stock issue / return), Reporting |
+| `PurchaseBillPostedV1`, `JobWorkReceiptPostedV1`, `MetalSettlementPostedV1` (operational) | Purchasing | Inventory, Reporting |
+| Accounting events `SALES_INVOICE_POSTED` v2, `CUSTOMER_RECEIPT_RECEIVED`, `SALES_RETURN_POSTED`, `PURCHASE_BILL_POSTED` v2, `SUPPLIER_PAYMENT_MADE`, `PURCHASE_RETURN_POSTED`, `JOBWORK_METAL_RECEIVED`, `METAL_SETTLEMENT_POSTED`, `STOCK_ISSUED_FOR_SALE`, `STOCK_ADJUSTMENT_POSTED`, `METAL_LOSS_POSTED` (+ existing advance events) | Sales, Purchasing, Inventory (Phase 4, `Phase4_Implementation_Plan.md` §8) | Engine |
+| `PayrollProcessedV1`, … | Operational modules (Phase 5) | Engine |
 
 Conventions: commands go to a single queue per handler and events are fanned out through exchanges. Contracts are versioned, so breaking changes create a `V2` and both versions are consumed during the transition. Every message carries `CorrelationId`.
 
@@ -486,9 +495,15 @@ Durations assume 2-week sprints and a squad of about 4 backend, 2 frontend and 1
 
 **Exit criteria:** report totals reconcile with Engine balances (an automated reconciliation test); reports respect branch scope; a rebuilt projection matches the live projection.
 
-### Phase 4 — Operational Modules (sprint files to be written per module)
+### Phase 4 — Operational Modules (Sprints 17–24, ~16 weeks) — decisions accepted 2026-12-14 (see `Phase4_Implementation_Plan.md`) — **Closed 2026-12-27** (G3-C14b approved; checkpoint log `Phase4_Implementation_Plan.md` §19)
 
-Order: **Customer/Supplier master → Inventory → Purchasing → Sales**. Each module:
+Detailed for the client's business (`docs/Customer/`): a **gold jewellery retailer that has custom pieces made by karigars**.
+Board rates by metal and karat, tagged pieces with HUID, metal by weight and purity, wastage and making charges, GST
+(CGST / SGST / IGST), custom orders with a locked or open gold rate, karigar job work with a fine-weight metal account, and
+supplier payments in money or fine-gold weight. Work packages 4.1–4.13, checkpoints C1–C13 (+ optional C14 old-gold
+exchange), exit criteria X1–X11: `Phase4_Implementation_Plan.md` §1.2, §13, §14; sprint plan `docs/sprints/Phase4_Overview.md`.
+
+Order: **Customer/Supplier master (Party service) + tax configuration → Inventory → Purchasing (incl. job work) → Sales → reports**. Each module:
 - is a new service built from the service template, with its own DB, permissions catalogue and approval rules in Workflow;
 - publishes accounting events (`PurchaseInvoicePostedV1`, `SalesInvoicePostedV1`, `StockReceiptPostedV1`, …) and **never** writes GL;
 - consumes `AccountingPostingCompletedV1` to store accounting references;
@@ -509,7 +524,8 @@ Payroll, Manufacturing, Fixed Assets (depreciation events), advanced costing, mu
 | 2A Accounting core | 6–9 | ~20 |
 | 2B Vouchers / AR-AP / Events | 10–12 | ~26 |
 | 3 Reporting | 13–16 | ~34 |
-| 4+ Operational modules | per module | — |
+| 4 Operational modules (Party, Inventory, Purchasing, Sales) | 17–24 | ~50 |
+| 5 Advanced modules | per module | — |
 
 ---
 
@@ -593,6 +609,7 @@ Create these from `docs/sprints/Feature_Name.md` (PascalCase names) before each 
 | 2A | `ChartOfAccounts.md`, `FinancialPeriods.md`, `JournalManagement.md`, `ApprovalWorkflow.md`, `PostingEngine.md` |
 | 2B | `VoucherManagement.md`, `CashAndBank.md`, `ReceivablesPayables.md`, `OpeningBalances.md`, `AccountingEventMapping.md`, `YearEndClosing.md` |
 | 3 | `Phase3_Overview.md` (sprint order, conventions, decisions P3-Q1..Q21; plan `Phase3_Implementation_Plan.md` – drafted 2026-11-26, awaiting review), `ReportingProjections.md` (added 2026-11-26), `FinancialReports.md`, `RegistersAndSubledgerReports.md`, `ReportExport.md`, `Notifications.md`, `DocumentManagement.md`, `ManagementDashboard.md`, `PasswordSelfServiceReset.md` |
+| 4 | `Phase4_Overview.md` (sprint order, conventions, decisions P4-Q1..Q26; plan `Phase4_Implementation_Plan.md` – accepted 2026-12-14), `PartyMaster.md`, `TaxConfiguration.md` (Sprint 17, written 2026-12-14, awaiting review), then sprint by sprint: `InventoryMasters.md`, `BoardRates.md`, `StockManagement.md`, `SupplierBills.md`, `SupplierPayments.md`, `KarigarJobWork.md`, `SalesOrders.md`, `SalesInvoices.md`, `SalesReturnsAndReceipts.md`, `OperationalAccountingEvents.md`, `OperationalReports.md`, (optional) `OldGoldExchange.md` |
 
 ---
 

@@ -39,5 +39,5 @@ export const accountLedgerHelp: ScreenHelp = {
   workflows: [{ title: 'Drill-down', description: 'Back in the browser returns to the statement with its parameters.' }],
   insights: [{ title: 'Placeholders', description: 'An account not yet synchronised still shows its lines under a placeholder name.' }],
   tips: REPORT_TIPS,
-  related: [{ path: '/reports/general-ledger', label: 'General ledger' }, { path: '/accounts/parties', label: 'Customers and suppliers' }],
+  related: [{ path: '/reports/general-ledger', label: 'General ledger' }, { path: '/masters/customers', label: 'Customers' }, { path: '/masters/suppliers', label: 'Suppliers and karigars' }],
 };

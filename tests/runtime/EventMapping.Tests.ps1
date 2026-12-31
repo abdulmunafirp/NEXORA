@@ -92,12 +92,14 @@ Invoke-TestCase 'EM-00' 'Set-up: company with branch, standard chart, FY2026; a 
     $em.Viewer = New-EmUser 'viewer' @('accounts.event.view')
 }
 
-Invoke-TestCase 'EM-01' 'Catalogue: four active definitions loaded from the file with components, dimensions and roles; nothing mapped yet; four event permissions registered' {
+Invoke-TestCase 'EM-01' 'Catalogue: nine active definitions loaded from the file (four from 2B, two Inventory events from C4, PURCHASE_BILL_POSTED from C5, SUPPLIER_PAYMENT_MADE from C6a, PURCHASE_RETURN_POSTED from C6b) with components, dimensions and roles; nothing mapped yet; four event permissions registered' {
     Assert-Equal '4' (Get-SqlScalar "select count(*) from acctcfg.accounting_event_definitions where active and code in ('CUSTOMER_ADVANCE_RECEIVED','SUPPLIER_ADVANCE_PAID','SALES_INVOICE_POSTED','PURCHASE_INVOICE_POSTED');" 'nexora_acct_config') 'definitions in the database'
     $d = @((Invoke-EmAs $em.Viewer GET "$emEvents/definitions").Json.data)
     $adv = @($d | Where-Object code -eq 'CUSTOMER_ADVANCE_RECEIVED')[0]
-    Assert-Equal "4|Amount|Dr,Cr|PartyControl,BankAccount|False" "$($d.Count)|$($adv.components[0].code)|$(@($adv.components[0].sides) -join ',')|$(@($adv.accountRoles) -join ',')|$($adv.complete)" 'definition answer'
-    Assert-Equal '4' (Get-SqlScalar "select count(*) from useradmin.permissions where key like 'accounts.event.%' and active;" 'nexora_useradmin') 'permissions'
+    # 13 since C8b; 15 since Phase 4 C9a (SALES_TAX_INVOICE_POSTED, STOCK_ISSUED_FOR_SALE); 17 since C10a (CUSTOMER_RECEIPT_RECEIVED, CUSTOMER_REFUND_PAID); 19 since C10b (SALES_RETURN_POSTED, STOCK_RETURNED_FROM_SALE); 21 since C14a (OLD_GOLD_RECEIVED, OLD_GOLD_BALANCE_RETURNED).
+    Assert-Equal "21|Amount|Dr,Cr|PartyControl,BankAccount|False" "$($d.Count)|$($adv.components[0].code)|$(@($adv.components[0].sides) -join ',')|$(@($adv.accountRoles) -join ',')|$($adv.complete)" 'definition answer'
+    # 5 since Phase 4 C11a (accounts.event.apply-template).
+    Assert-Equal '5' (Get-SqlScalar "select count(*) from useradmin.permissions where key like 'accounts.event.%' and active;" 'nexora_useradmin') 'permissions'
 }
 
 Invoke-TestCase 'EM-02' 'Service identity (P2B-Q17): valid client credentials give a 5-minute service token; a wrong secret is refused (401, audited); a service token is refused by ordinary REST endpoints' {
@@ -171,4 +173,45 @@ Invoke-TestCase 'EM-07' 'Menu and routing: Accounting event mappings menu item n
     Assert-Equal 'accounts.event.view|/accounts/event-mappings' (Get-SqlScalar "select permission_key||'|'||route from useradmin.menu_items where code = 'accounts.event-mappings';" 'nexora_useradmin') 'menu item'
     Assert-Equal 200 (Invoke-EmAs $em.Viewer GET "$emEvents/mappings?eventCode=CUSTOMER_ADVANCE_RECEIVED").Code 'viewer lists rules through the gateway'
     Assert-Equal 403 (Invoke-EmAs $em.Viewer POST "$emEvents/simulate" @{ eventCode = 'CUSTOMER_ADVANCE_RECEIVED'; components = @{ Amount = 1 } }).Code 'viewer cannot simulate'
+}
+
+Invoke-TestCase 'EM-08' 'Item category (W2): Inventory events in the catalogue with dimension itemCategory; a category rule has specificity 8 (12 with a branch), max 30 characters, same slot ignoring case 409; simulate with category lines picks the category rule per line and falls back to the company-wide rule; a missing side names its category' {
+    $ev = 'STOCK_ADJUSTMENT_POSTED'
+    $d = @((Invoke-EmAs $em.Viewer GET "$emEvents/definitions").Json.data | Where-Object { $_.code -in $ev, 'METAL_LOSS_POSTED' })
+    Assert-Equal 'Inventory,Inventory|branch,itemCategory|Increase,Decrease' "$(@($d.sourceModule) -join ',')|$(@($d[0].dimensions) -join ',')|$(@(@($d | Where-Object code -eq $ev)[0].components.code) -join ',')" 'Inventory events loaded'
+    $inventory = Get-EmAccount '1131'
+    $necklace = Get-EmAccount '1141'
+    $adjustment = Get-EmAccount '5100'
+    foreach ($r in @(@('Increase', 'Dr', $inventory), @('Increase', 'Cr', $adjustment), @('Decrease', 'Dr', $adjustment), @('Decrease', 'Cr', $inventory))) {
+        Assert-Equal 201 (Invoke-EmAs $em.Mapper POST "$emEvents/mappings" (New-EmRule $ev $r[0] $r[1] 'Fixed' $r[2])).Code "company-wide $($r[0]) $($r[1])"
+    }
+    Assert-Equal $true (@((Invoke-EmAs $em.Viewer GET "$emEvents/definitions").Json.data | Where-Object code -eq $ev)[0].complete) 'adjustment event complete'
+    $long = New-EmRule $ev 'Decrease' 'Cr' 'Fixed' $necklace
+    $long.itemCategory = 'C' * 31
+    Assert-Equal 400 (Invoke-EmAs $em.Mapper POST "$emEvents/mappings" $long).Code 'item category longer than 30 characters'
+    $cat = New-EmRule $ev 'Decrease' 'Cr' 'Fixed' $necklace
+    $cat.itemCategory = ' NECKLACE '
+    $c = Invoke-EmAs $em.Mapper POST "$emEvents/mappings" $cat
+    Assert-Equal '201|8|NECKLACE' "$($c.Code)|$($c.Json.data.specificity)|$($c.Json.data.itemCategory)" "category rule ($($c.Body))"
+    $same = New-EmRule $ev 'Decrease' 'Cr' 'Fixed' $necklace
+    $same.itemCategory = 'necklace'
+    Assert-EmError (Invoke-EmAs $em.Mapper POST "$emEvents/mappings" $same) 409 'mapping.duplicate' 'same slot ignoring case'
+    $branch = New-EmRule $ev 'Decrease' 'Cr' 'Fixed' $em.Bank $null $em.B1
+    $branch.itemCategory = 'NECKLACE'
+    $b = Invoke-EmAs $em.Mapper POST "$emEvents/mappings" $branch
+    Assert-Equal '201|12' "$($b.Code)|$($b.Json.data.specificity)" "branch and category rule ($($b.Body))"
+    Wait-Until { (Get-SqlScalar "select coalesce(max(new_values->>'itemCategory'),'') from audit.audit_records where action = 'accounts.event-mapping.created' and entity_id = '$($c.Json.data.id)';" 'nexora_audit') -eq 'NECKLACE' } 30 'category rule audited with its category'
+
+    $rulesBefore = Get-SqlScalar "select count(*) from acctcfg.accounting_event_mappings where organization_id = '$($em.Company)';" 'nexora_acct_config'
+    $lines = @(@{ component = 'Decrease'; amount = 9000; itemCategory = 'NECKLACE' }, @{ component = 'Decrease'; amount = 500; itemCategory = 'necklace' }, @{ component = 'Decrease'; amount = 300; itemCategory = 'RING' },
+        @{ component = 'Increase'; amount = 1200; itemCategory = 'BULLION' })
+    $s = (Invoke-EmAs $em.Mapper POST "$emEvents/simulate" @{ eventCode = $ev; lines = $lines }).Json.data
+    $neck = @($s.lines | Where-Object { $_.component -eq 'Decrease' -and $_.side -eq 'Cr' -and $_.itemCategory -eq 'NECKLACE' })
+    $ring = @($s.lines | Where-Object { $_.component -eq 'Decrease' -and $_.side -eq 'Cr' -and $_.itemCategory -eq 'RING' })
+    Assert-Equal '|6|1|9500|1141|1131' "$($s.problem)|$(@($s.lines).Count)|$($neck.Count)|$($neck[0].amount)|$($neck[0].accountCode)|$($ring[0].accountCode)" 'category rule per line, company-wide fallback'
+    $sb = (Invoke-EmAs $em.Mapper POST "$emEvents/simulate" @{ eventCode = $ev; lines = $lines; branchId = $em.B1 }).Json.data
+    Assert-Equal "1112|$($b.Json.data.id)" "$(@($sb.lines | Where-Object { $_.side -eq 'Cr' -and $_.itemCategory -eq 'NECKLACE' })[0].accountCode)|$(@($sb.lines | Where-Object { $_.side -eq 'Cr' -and $_.itemCategory -eq 'NECKLACE' })[0].ruleId)" 'branch and category rule wins in B1'
+    $m = (Invoke-EmAs $em.Mapper POST "$emEvents/simulate" @{ eventCode = 'METAL_LOSS_POSTED'; lines = @(@{ component = 'InputCost'; amount = 1000; itemCategory = 'RING' }) }).Json.data
+    Assert-Equal 'mapping.missing|InputCost|Cr|RING' "$($m.problem)|$($m.unresolved[0].component)|$($m.unresolved[0].side)|$($m.unresolved[0].itemCategory)" 'missing side names its category'
+    Assert-Equal $rulesBefore (Get-SqlScalar "select count(*) from acctcfg.accounting_event_mappings where organization_id = '$($em.Company)';" 'nexora_acct_config') 'simulate writes nothing'
 }

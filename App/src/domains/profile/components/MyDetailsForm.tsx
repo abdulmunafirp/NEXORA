@@ -14,7 +14,7 @@ interface MyDetailsProps {
 /** Read-only facts: changed by an administrator only. */
 function AccountFacts({ profile }: { readonly profile: MyProfile }) {
   return (
-    <Descriptions size="small" bordered column={1} className="mb-6">
+    <Descriptions size="small" bordered column={1} className="mb-6!">
       <Descriptions.Item label="Username">{profile.username}</Descriptions.Item>
       <Descriptions.Item label="Email">{profile.email}</Descriptions.Item>
       <Descriptions.Item label="Organisations">
@@ -36,7 +36,7 @@ export function MyDetailsForm({ profile, onChanged }: MyDetailsProps) {
   const { run, busy } = useAction();
   useEffect(() => form.setFieldsValue(profile), [form, profile]);
   const submit = (values: MyProfileValues) => void run(() => profileService.update(profile, values), {
-    success: 'Your profile was saved. The new name shows in the header after the next sign-in or token refresh.',
+    success: 'Your profile was saved. The new name shows in the sidebar after the next sign-in or token refresh.',
     onError: saveErrorHandler(form, onChanged),
   }).then((saved) => saved && onChanged());
 

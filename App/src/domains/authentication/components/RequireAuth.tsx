@@ -6,10 +6,11 @@ import { loginUrl } from '../navigation/returnUrl';
 
 /**
  * Route guard (§1.13): waits for the silent session restore, then shows the protected content or sends the user to
- * /login with the current location as return URL (and the "session expired" notice when it ended on its own).
+ * /login with the current location as return URL (and the "session expired" notice when it ended on its own). After a
+ * sign-out the user goes to the public page at "/" instead.
  */
 export function RequireAuth({ children }: { readonly children: ReactNode }) {
-  const { status, session, sessionExpired } = useAuth();
+  const { status, session, sessionExpired, signedOut } = useAuth();
   const location = useLocation();
   if (status === 'initializing') {
     return (
@@ -17,6 +18,9 @@ export function RequireAuth({ children }: { readonly children: ReactNode }) {
         <Spin size="large" />
       </div>
     );
+  }
+  if (status === 'anonymous' && signedOut && `${location.pathname}${location.search}` !== '/') {
+    return <Navigate to="/" replace />;
   }
   if (status === 'anonymous') {
     return <Navigate to={loginUrl(`${location.pathname}${location.search}`, sessionExpired)} replace />;

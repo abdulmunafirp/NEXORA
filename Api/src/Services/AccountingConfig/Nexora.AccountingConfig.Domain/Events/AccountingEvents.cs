@@ -78,7 +78,7 @@ public sealed class AccountingEventDefinition
 
 /// <summary>The editable part of a mapping rule.</summary>
 public sealed record MappingRuleDetails(
-    string EventCode, string Component, string Side, string AccountSource, Guid? LedgerAccountId, string? AccountRole, Guid? BranchId, string? PartyCategory, string? PaymentMethod);
+    string EventCode, string Component, string Side, string AccountSource, Guid? LedgerAccountId, string? AccountRole, Guid? BranchId, string? PartyCategory, string? PaymentMethod, string? ItemCategory = null);
 
 /// <summary>
 /// A company's rule for one event component and side (AccountingEventMapping.md §1.2, P2B-Q8): a fixed account or a role,
@@ -112,6 +112,9 @@ public sealed class AccountingEventMapping : AuditableAggregateRoot<Guid>, IOrga
 
     public string? PaymentMethod { get; private set; }
 
+    /// <summary>Item category code of a component line (Inventory events, W2); null = any.</summary>
+    public string? ItemCategory { get; private set; }
+
     public short Specificity { get; private set; }
 
     public bool Active { get; private set; }
@@ -137,26 +140,32 @@ public sealed class AccountingEventMapping : AuditableAggregateRoot<Guid>, IOrga
         BranchId = details.BranchId;
         PartyCategory = Clean(details.PartyCategory);
         PaymentMethod = Clean(details.PaymentMethod);
-        Specificity = SpecificityOf(BranchId, PartyCategory, PaymentMethod);
+        ItemCategory = Clean(details.ItemCategory);
+        Specificity = SpecificityOf(BranchId, PartyCategory, PaymentMethod, ItemCategory);
     }
 
     public void SetActive(bool active) => Active = active;
 
-    /// <summary>Branch weighs most: (branch ? 4 : 0) + (party category ? 2 : 0) + (payment method ? 1 : 0).</summary>
-    public static short SpecificityOf(Guid? branch, string? partyCategory, string? paymentMethod) =>
-        (short)((branch is null ? 0 : 4) + (partyCategory is null ? 0 : 2) + (paymentMethod is null ? 0 : 1));
+    /// <summary>
+    /// Item category weighs most, then branch: (item category ? 8 : 0) + (branch ? 4 : 0) + (party category ? 2 : 0) + (payment method ? 1 : 0).
+    /// Rules without an item category keep their stored values.
+    /// </summary>
+    public static short SpecificityOf(Guid? branch, string? partyCategory, string? paymentMethod, string? itemCategory = null) =>
+        (short)((itemCategory is null ? 0 : 8) + (branch is null ? 0 : 4) + (partyCategory is null ? 0 : 2) + (paymentMethod is null ? 0 : 1));
 
-    /// <summary>Whether every condition of the rule matches the event (null = any; codes compared ignoring case).</summary>
-    public bool Matches(Guid? branch, string? partyCategory, string? paymentMethod) =>
+    /// <summary>Whether every condition of the rule matches the event line (null = any; codes compared ignoring case).</summary>
+    public bool Matches(Guid? branch, string? partyCategory, string? paymentMethod, string? itemCategory = null) =>
         (BranchId is null || BranchId == branch)
         && (PartyCategory is null || string.Equals(PartyCategory, partyCategory, StringComparison.OrdinalIgnoreCase))
-        && (PaymentMethod is null || string.Equals(PaymentMethod, paymentMethod, StringComparison.OrdinalIgnoreCase));
+        && (PaymentMethod is null || string.Equals(PaymentMethod, paymentMethod, StringComparison.OrdinalIgnoreCase))
+        && (ItemCategory is null || string.Equals(ItemCategory, itemCategory, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Same event, component, side and condition values as <paramref name="other"/>.</summary>
     public bool SameSlot(AccountingEventMapping other) =>
         other.EventCode == EventCode && other.Component == Component && other.Side == Side && other.BranchId == BranchId
         && string.Equals(other.PartyCategory, PartyCategory, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(other.PaymentMethod, PaymentMethod, StringComparison.OrdinalIgnoreCase);
+        && string.Equals(other.PaymentMethod, PaymentMethod, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(other.ItemCategory, ItemCategory, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Same target account or role as <paramref name="other"/>.</summary>
     public bool SameTarget(AccountingEventMapping other) => other.AccountSource == AccountSource && other.LedgerAccountId == LedgerAccountId && other.AccountRole == AccountRole;

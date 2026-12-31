@@ -16,7 +16,7 @@ const BASE_COLUMNS: readonly DataColumn<ApprovalInstance>[] = [
   { key: 'date', title: 'Date', value: (a) => a.summary.date, exportValue: (a) => formatAccountingDate(a.summary.date), render: (a) => formatAccountingDate(a.summary.date), sortable: true, width: 120 },
   { key: 'branch', title: 'Branch', value: (a) => a.unitCode ?? '', width: 130, responsive: ['md'] },
   { key: 'amount', title: 'Amount', value: (a) => a.amount, exportValue: amount, render: (a) => <span className="tabular-nums">{amount(a)}</span>, sortable: true, width: 170 },
-  { key: 'description', title: 'Narration', value: (a) => a.summary.description, ellipsis: true, responsive: ['lg'] },
+  { key: 'description', title: 'Narration', value: (a) => a.summary.description, ellipsis: true, width: 280, responsive: ['lg'] },
   { key: 'initiator', title: 'Submitted by', value: (a) => a.initiatorName ?? '', sortable: true, searchable: true, width: 170, responsive: ['md'] },
 ];
 

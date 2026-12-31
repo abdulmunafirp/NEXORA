@@ -515,10 +515,30 @@ Invoke-TestCase 'ID-24' 'Browser CORS through the gateway: the SPA origin gets e
     Assert-True ($evil.Head -notmatch '(?im)^Access-Control-Allow-Origin:') 'foreign origin gets no Allow-Origin'
 }
 Invoke-TestCase 'ID-16' 'No password or refresh-token value appears in any service log; gateway login limit 10/min/IP returns 429 RATE_LIMITED' {
-    $logs = (Get-ChildItem $TestRunDir -Filter '*.log*' | ForEach-Object { Get-Content $_.FullName -Raw }) -join "`n"
-    $leaks = @($idState.Secrets | Where-Object { $_ -and $logs.Contains($_) })
+    # Every log file is searched in bounded chunks (overlapping by the longest value): a complete run writes about 1 GB of
+    # service logs, which no longer fits in one joined string (OutOfMemoryException in the Phase 4 C6a complete run).
+    $secrets = @($idState.Secrets | Where-Object { $_ })
+    $credentials = @{}
+    foreach ($name in 'BootstrapAdminPassword', 'IdentityBootstrapAdminPassword') { $credentials[$name] = Get-NexoraCredential $name }
+    $needles = @($secrets + @($credentials.Values) | Where-Object { $_ })
+    $overlap = (@($needles | ForEach-Object { $_.Length }) | Measure-Object -Maximum).Maximum
+    $found = @{}
+    foreach ($file in Get-ChildItem $TestRunDir -Filter '*.log*') {
+        $stream = [System.IO.File]::Open($file.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $reader = New-Object System.IO.StreamReader($stream, $true)
+        try {
+            $buffer = New-Object char[] 4194304
+            $tail = ''
+            while (($read = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $chunk = $tail + (New-Object string($buffer, 0, $read))
+                foreach ($needle in $needles) { if ($chunk.IndexOf($needle, [System.StringComparison]::Ordinal) -ge 0) { $found[$needle] = $true } }
+                $tail = if ($chunk.Length -gt $overlap) { $chunk.Substring($chunk.Length - $overlap) } else { $chunk }
+            }
+        } finally { $reader.Dispose() }
+    }
+    $leaks = @($secrets | Where-Object { $found.ContainsKey($_) })
     Assert-Equal 0 $leaks.Count 'secrets found in service logs'
-    foreach ($name in 'BootstrapAdminPassword', 'IdentityBootstrapAdminPassword') { Assert-True (-not $logs.Contains((Get-NexoraCredential $name))) "$name not in logs" }
+    foreach ($name in $credentials.Keys) { Assert-True (-not $found.ContainsKey($credentials[$name])) "$name not in logs" }
     # Last test: it uses up this client's login allowance at the gateway for the current minute.
     # 21 attempts: the fixed window (AutoReplenishment) is not aligned with the first request, so 12 attempts could be split
     # over two windows (e.g. 7 + 5) without any 429. 21 attempts made within a minute span at most two windows, so one of

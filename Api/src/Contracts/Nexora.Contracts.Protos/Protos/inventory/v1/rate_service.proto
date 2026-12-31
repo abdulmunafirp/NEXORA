@@ -1,0 +1,75 @@
+// Board rates of the Inventory service (BoardRates.md §1.2) for Sales and Purchasing.
+// Versioning: breaking changes go into a new package (nexora.inventory.v2); never renumber or reuse field numbers.
+// Decimals travel as invariant strings ("13260.0000"); times as ISO-8601 UTC ("2026-12-18T04:30:00Z"); dates as "yyyy-MM-dd".
+// Get*: service token with inventory.rate.view, or a user token with it for its own organisation.
+// LockRate: service token with inventory.rate.lock only. No rate in force -> FAILED_PRECONDITION "rate.missing: ...".
+syntax = "proto3";
+
+package nexora.inventory.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Inventory.V1";
+
+service RateService {
+  rpc GetRate (GetRateRequest) returns (BoardRate);
+  // Every purity of the company with its rate in force at the time (missing ones flagged).
+  rpc GetRates (GetRatesRequest) returns (GetRatesReply);
+  // Idempotent per (owner_type, owner_id, purity): a repeat returns the existing lock.
+  rpc LockRate (LockRateRequest) returns (RateLock);
+  rpc GetLock (GetLockRequest) returns (RateLock);
+}
+
+message GetRateRequest {
+  string organization_id = 1;
+  string purity_id = 2;
+  // Empty = now.
+  string at = 3;
+}
+
+message GetRatesRequest {
+  string organization_id = 1;
+  string at = 2;
+}
+
+message BoardRate {
+  string rate_id = 1;
+  string metal_id = 2;
+  string metal_code = 3;
+  string purity_id = 4;
+  string purity_code = 5;
+  string purity_percent = 6;
+  string rate_per_gram = 7;
+  string rate_date = 8;
+  string effective_at = 9;
+  string source = 10;
+  // Set only in GetRates: no active rate for the purity on that day.
+  bool missing = 11;
+}
+
+message GetRatesReply {
+  string rate_date = 1;
+  repeated BoardRate rates = 2;
+}
+
+message LockRateRequest {
+  string organization_id = 1;
+  string purity_id = 2;
+  string at = 3;
+  string owner_type = 4;
+  string owner_id = 5;
+}
+
+message GetLockRequest {
+  string organization_id = 1;
+  string lock_id = 2;
+}
+
+message RateLock {
+  string lock_id = 1;
+  string rate_id = 2;
+  string metal_id = 3;
+  string purity_id = 4;
+  string rate_per_gram = 5;
+  string locked_at = 6;
+  string owner_type = 7;
+  string owner_id = 8;
+}

@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using Grpc.Core;
+using Grpc.Net.ClientFactory;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ namespace Nexora.Document.Infrastructure.Storage;
 public sealed class FileSystemFileStore(IOptions<DocumentOptions> options) : IFileStore
 {
     private const int BufferSize = 81920;
+    private const string ThumbnailSuffix = ".thumb";
 
     public string Root => Path.GetFullPath(Environment.ExpandEnvironmentVariables(options.Value.Storage.Root));
 
@@ -80,7 +82,14 @@ public sealed class FileSystemFileStore(IOptions<DocumentOptions> options) : IFi
         return Task.CompletedTask;
     }
 
-    /// <summary>Keys of stored files older than <paramref name="before"/> (orphan sweep).</summary>
+    public async Task<string> SaveThumbnailAsync(string key, byte[] content, CancellationToken cancellationToken)
+    {
+        var thumbnailKey = key + ThumbnailSuffix;
+        await File.WriteAllBytesAsync(PathOf(thumbnailKey), content, cancellationToken);
+        return thumbnailKey;
+    }
+
+    /// <summary>Keys of stored files and thumbnails older than <paramref name="before"/> (orphan sweep).</summary>
     public IEnumerable<(string Key, Guid Id)> ListOlderThan(DateTime before)
     {
         if (!System.IO.Directory.Exists(Root))
@@ -90,13 +99,20 @@ public sealed class FileSystemFileStore(IOptions<DocumentOptions> options) : IFi
 
         foreach (var file in System.IO.Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
         {
-            if (File.GetLastWriteTimeUtc(file) >= before || !Guid.TryParseExact(Path.GetFileName(file), "N", out var id))
+            if (File.GetLastWriteTimeUtc(file) >= before || !Guid.TryParseExact(DocumentName(file), "N", out var id))
             {
                 continue;
             }
 
             yield return (Path.GetRelativePath(Root, file).Replace('\\', '/'), id);
         }
+    }
+
+    /// <summary>The document id a stored file or thumbnail is named after.</summary>
+    private static string DocumentName(string file)
+    {
+        var name = Path.GetFileName(file);
+        return name.EndsWith(ThumbnailSuffix, StringComparison.Ordinal) ? name[..^ThumbnailSuffix.Length] : name;
     }
 
     private string PathOf(string key)
@@ -165,20 +181,37 @@ public sealed class ClamAvFileScanner(IOptions<DocumentOptions> options) : IFile
 }
 
 /// <summary>
-/// Engine <c>DocumentOwner.CheckAccess</c> with the caller's bearer token forwarded. Unavailable → 503
+/// <c>DocumentOwner.CheckAccess</c> of the service owning the owner type (picked by prefix, Y15) with the caller's bearer token
+/// forwarded. An owner type without a configured prefix → 404 (as an unknown owner type always was). Unavailable → 503
 /// <c>dependency_unavailable</c>, nothing changed.
 /// </summary>
-public sealed class GrpcDocumentOwner(DocumentOwner.DocumentOwnerClient client, IHttpContextAccessor http, IOptions<DocumentOptions> options) : IDocumentOwner
+public sealed class GrpcDocumentOwner(GrpcClientFactory clients, IHttpContextAccessor http, IOptions<DocumentOptions> options) : IDocumentOwner
 {
     public async Task<OwnerAccess> CheckAsync(string ownerType, Guid ownerId, string action, CancellationToken cancellationToken)
     {
+        var request = new CheckAccessRequest { OwnerType = ownerType, OwnerId = ownerId.ToString(), Action = action };
+        var reply = await CallAsync(ownerType, ownerId, (client, headers, deadline) => client.CheckAccessAsync(request, headers, deadline, cancellationToken));
+        return new OwnerAccess(reply.Allowed, Empty(reply.Reason), Empty(reply.Message), Id(reply.OrganizationId), Id(reply.UnitId), Empty(reply.Status));
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> FilterViewableAsync(string ownerType, IReadOnlyCollection<Guid> ownerIds, CancellationToken cancellationToken)
+    {
+        var request = new FilterViewableRequest { OwnerType = ownerType };
+        request.OwnerIds.AddRange(ownerIds.Select(id => id.ToString()));
+        var reply = await CallAsync(ownerType, ownerIds.First(), (client, headers, deadline) => client.FilterViewableAsync(request, headers, deadline, cancellationToken));
+        return reply.ViewableIds.Select(Id).Where(ownerIds.Contains).ToHashSet();
+    }
+
+    private async Task<T> CallAsync<T>(string ownerType, Guid ownerId, Func<DocumentOwner.DocumentOwnerClient, Metadata, DateTime, AsyncUnaryCall<T>> call)
+    {
+        var prefix = options.Value.EffectiveOwnerServices().Keys.FirstOrDefault(p => ownerType.StartsWith(p, StringComparison.Ordinal))
+            ?? throw new NotFoundException("Owner", ownerId);
+        var client = clients.CreateClient<DocumentOwner.DocumentOwnerClient>(prefix);
         var authorization = http.HttpContext?.Request.Headers.Authorization.ToString();
         var headers = string.IsNullOrEmpty(authorization) ? new Metadata() : new Metadata { { "Authorization", authorization } };
         try
         {
-            var reply = await client.CheckAccessAsync(new CheckAccessRequest { OwnerType = ownerType, OwnerId = ownerId.ToString(), Action = action }, headers,
-                DateTime.UtcNow.AddSeconds(options.Value.CallTimeoutSeconds), cancellationToken);
-            return new OwnerAccess(reply.Allowed, Empty(reply.Reason), Empty(reply.Message), Id(reply.OrganizationId), Id(reply.UnitId), Empty(reply.Status));
+            return await call(client, headers, DateTime.UtcNow.AddSeconds(options.Value.CallTimeoutSeconds));
         }
         catch (RpcException ex) when (ex.StatusCode is StatusCode.InvalidArgument)
         {
@@ -190,7 +223,7 @@ public sealed class GrpcDocumentOwner(DocumentOwner.DocumentOwnerClient client, 
         }
         catch (RpcException ex)
         {
-            throw new DependencyUnavailableException($"The Accounting Engine did not answer the attachment check ({ex.StatusCode}).", ex);
+            throw new DependencyUnavailableException($"The owning service did not answer the attachment check ({ex.StatusCode}).", ex);
         }
     }
 

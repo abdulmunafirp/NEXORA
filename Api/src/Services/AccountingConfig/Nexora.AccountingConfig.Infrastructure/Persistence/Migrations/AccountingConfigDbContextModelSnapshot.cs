@@ -18,7 +18,7 @@ namespace Nexora.AccountingConfig.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("acctcfg")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63)
                 .HasAnnotation("WolverineEnabled", "true");
 
@@ -1064,6 +1064,11 @@ namespace Nexora.AccountingConfig.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("event_code");
 
+                    b.Property<string>("ItemCategory")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("item_category");
+
                     b.Property<Guid?>("LedgerAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("ledger_account_id");
@@ -1124,6 +1129,260 @@ namespace Nexora.AccountingConfig.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AccountsCreated")
+                        .HasColumnType("integer")
+                        .HasColumnName("accounts_created");
+
+                    b.Property<int>("AccountsUsed")
+                        .HasColumnType("integer")
+                        .HasColumnName("accounts_used");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RulesAdded")
+                        .HasColumnType("integer")
+                        .HasColumnName("rules_added");
+
+                    b.Property<int>("RulesKept")
+                        .HasColumnType("integer")
+                        .HasColumnName("rules_kept");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("template_code");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<int>("TemplateVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_mapping_set_applications");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_company_mapping_set_applications_template_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .HasDatabaseName("ix_company_mapping_set_applications_org");
+
+                    b.ToTable("company_mapping_set_applications", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_company_mapping_set_applications_counts", "accounts_created >= 0 AND accounts_used >= 0 AND rules_added >= 0 AND rules_kept >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountingStandard")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("accounting_standard");
+
+                    b.Property<string>("ChartTemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("chart_template_code");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset>("LoadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("loaded_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mapping_set_templates");
+
+                    b.HasIndex("Code", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mapping_set_templates_code_version");
+
+                    b.ToTable("mapping_set_templates", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_mapping_set_templates_version", "version > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetTemplateAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("account_type_code");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("GroupCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("group_code");
+
+                    b.Property<bool>("IsNew")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_new");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("StatementClassificationCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("statement_classification_code");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mapping_set_template_accounts");
+
+                    b.HasIndex("TemplateId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mapping_set_template_accounts_code");
+
+                    b.ToTable("mapping_set_template_accounts", "acctcfg");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetTemplateRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("account_code");
+
+                    b.Property<string>("AccountRole")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("account_role");
+
+                    b.Property<string>("AccountSource")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("account_source");
+
+                    b.Property<string>("Component")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("component");
+
+                    b.Property<string>("EventCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("event_code");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("side");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mapping_set_template_rules");
+
+                    b.HasIndex("TemplateId", "EventCode", "Component", "Side")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mapping_set_template_rules_slot");
+
+                    b.ToTable("mapping_set_template_rules", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_mapping_set_template_rules_side", "side IN ('Dr','Cr')");
+
+                            t.HasCheckConstraint("ck_mapping_set_template_rules_source", "(account_source = 'Fixed') = (account_code IS NOT NULL) AND (account_source = 'Role') = (account_role IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Nexora.AccountingConfig.Domain.Organizations.AccountingOrganization", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1180,6 +1439,429 @@ namespace Nexora.AccountingConfig.Infrastructure.Persistence.Migrations
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Path"), new[] { "varchar_pattern_ops" });
 
                     b.ToTable("organizations", "acctcfg");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.HsnCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DefaultTaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_tax_code_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_hsn_codes");
+
+                    b.HasIndex("DefaultTaxCodeId")
+                        .HasDatabaseName("ix_hsn_codes_default_tax_code_id");
+
+                    b.HasIndex("OrganizationId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_hsn_codes_code");
+
+                    b.ToTable("hsn_codes", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_hsn_codes_code", "code ~ '^[0-9]{4,8}$'");
+
+                            t.HasCheckConstraint("ck_hsn_codes_kind", "kind IN ('HSN','SAC') AND (kind <> 'SAC' OR code LIKE '99%')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Treatment")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Taxable")
+                        .HasColumnName("treatment");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_codes");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_tax_codes_organization_id");
+
+                    b.ToTable("tax_codes", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_tax_codes_kind", "kind IN ('Goods','Service')");
+
+                            t.HasCheckConstraint("ck_tax_codes_treatment", "treatment IN ('Taxable','Exempt','NilRated','NonGst')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxCodeUsage", b =>
+                {
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("HsnCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("hsn_code");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("TaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tax_code_id");
+
+                    b.HasKey("CategoryId")
+                        .HasName("pk_tax_code_usages");
+
+                    b.HasIndex("OrganizationId", "HsnCode")
+                        .HasDatabaseName("ix_tax_code_usages_org_hsn")
+                        .HasFilter("active");
+
+                    b.HasIndex("OrganizationId", "TaxCodeId")
+                        .HasDatabaseName("ix_tax_code_usages_org_code")
+                        .HasFilter("active");
+
+                    b.ToTable("tax_code_usages", "acctcfg");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxRateVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("CessPercent")
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("cess_percent");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("rate_percent");
+
+                    b.Property<Guid>("TaxCodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tax_code_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_rate_versions");
+
+                    b.HasIndex("TaxCodeId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tax_rate_versions_code_date");
+
+                    b.ToTable("tax_rate_versions", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_tax_rate_versions_cess", "cess_percent IS NULL OR cess_percent BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_tax_rate_versions_rate", "rate_percent BETWEEN 0 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxRegion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .HasColumnName("country_code")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("IntraStateComponent")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("SGST")
+                        .HasColumnName("intra_state_component");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_regions");
+
+                    b.HasIndex("CountryCode", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tax_regions_country_code");
+
+                    b.ToTable("tax_regions", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_tax_regions_code_in", "country_code <> 'IN' OR code ~ '^[0-9]{2}$'");
+
+                            t.HasCheckConstraint("ck_tax_regions_component", "intra_state_component IN ('SGST','UTGST')");
+                        });
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxRegistration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<string>("Gstin")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("gstin");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("legal_name");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<string>("ModifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("modified_by");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("RegionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("region_id");
+
+                    b.Property<string>("RegistrationType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Regular")
+                        .HasColumnName("registration_type");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("TradeName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("trade_name");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tax_registrations");
+
+                    b.HasIndex("RegionId")
+                        .HasDatabaseName("ix_tax_registrations_region_id");
+
+                    b.HasIndex("UnitId")
+                        .HasDatabaseName("ix_tax_registrations_unit_id");
+
+                    b.HasIndex("OrganizationId", "Gstin")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tax_registrations_gstin_active")
+                        .HasFilter("active");
+
+                    b.HasIndex("OrganizationId", "UnitId")
+                        .HasDatabaseName("ix_tax_registrations_organization_id_unit_id");
+
+                    b.ToTable("tax_registrations", "acctcfg", t =>
+                        {
+                            t.HasCheckConstraint("ck_tax_registrations_dates", "effective_to IS NULL OR effective_to >= effective_from");
+
+                            t.HasCheckConstraint("ck_tax_registrations_gstin_format", "gstin ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'");
+
+                            t.HasCheckConstraint("ck_tax_registrations_type", "registration_type IN ('Regular','Composition')");
+                        });
                 });
 
             modelBuilder.Entity("Nexora.BuildingBlocks.Messaging.Idempotency.ProcessedIntegrationEvent", b =>
@@ -1434,6 +2116,114 @@ namespace Nexora.AccountingConfig.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_accounting_event_mappings_organizations_organization_id");
                 });
 
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetApplication", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Organizations.AccountingOrganization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_mapping_set_applications_organizations_organization");
+
+                    b.HasOne("Nexora.AccountingConfig.Domain.Events.MappingSetTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_mapping_set_applications_mapping_set_template_templ");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetTemplateAccount", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Events.MappingSetTemplate", null)
+                        .WithMany("Accounts")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mapping_set_template_accounts_mapping_set_templates_templat");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetTemplateRule", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Events.MappingSetTemplate", null)
+                        .WithMany("Rules")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mapping_set_template_rules_mapping_set_templates_template_id");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.HsnCode", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Tax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultTaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_hsn_codes_tax_codes_default_tax_code_id");
+
+                    b.HasOne("Nexora.AccountingConfig.Domain.Organizations.AccountingOrganization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_hsn_codes_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxCode", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Organizations.AccountingOrganization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_codes_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxCodeUsage", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Organizations.AccountingOrganization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_code_usages_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxRateVersion", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Tax.TaxCode", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("TaxCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_rate_versions_tax_codes_tax_code_id");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxRegistration", b =>
+                {
+                    b.HasOne("Nexora.AccountingConfig.Domain.Organizations.AccountingOrganization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_registrations_organizations_organization_id");
+
+                    b.HasOne("Nexora.AccountingConfig.Domain.Tax.TaxRegion", null)
+                        .WithMany()
+                        .HasForeignKey("RegionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_registrations_tax_regions_region_id");
+
+                    b.HasOne("Nexora.AccountingConfig.Domain.Organizations.AccountingOrganization", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tax_registrations_organizations_unit_id");
+                });
+
             modelBuilder.Entity("Nexora.AccountingConfig.Domain.Calendar.FinancialYear", b =>
                 {
                     b.Navigation("Periods");
@@ -1442,6 +2232,18 @@ namespace Nexora.AccountingConfig.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Nexora.AccountingConfig.Domain.Chart.ChartTemplate", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Events.MappingSetTemplate", b =>
+                {
+                    b.Navigation("Accounts");
+
+                    b.Navigation("Rules");
+                });
+
+            modelBuilder.Entity("Nexora.AccountingConfig.Domain.Tax.TaxCode", b =>
+                {
+                    b.Navigation("Rates");
                 });
 #pragma warning restore 612, 618
         }

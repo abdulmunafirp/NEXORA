@@ -113,4 +113,84 @@ public sealed class LedgerFeedReader(AccountingEngineDbContext context) : ILedge
             ORDER BY b.period_id, b.ledger_account_id, b.organization_unit_id
             """).ToListAsync(cancellationToken);
     }
+
+    /// <summary>Phase 4 C11b (E-C11-3): processed events of the modules in the document-date window, by source event id.</summary>
+    public async Task<IReadOnlyList<FeedSourceEventRow>> GetSourceEventsAsync(Guid organizationId, IReadOnlyCollection<string> modules, DateOnly from, DateOnly to, Guid? afterId, int limit,
+        CancellationToken cancellationToken)
+    {
+        var moduleList = modules.Distinct(StringComparer.Ordinal).ToArray();
+        return await context.Database.SqlQuery<FeedSourceEventRow>($"""
+            SELECT p.source_event_id, p.event_code, p.source_module, p.source_document_type, p.source_document_id, p.document_date, p.outcome,
+                   p.journal_id, j.number AS journal_number, (j.reversed_by_journal_id IS NOT NULL) AS journal_reversed, x.id AS exception_id, x.status AS exception_status,
+                   x.reason_code AS exception_reason
+            FROM engine.processed_accounting_events p
+            LEFT JOIN engine.journals j ON j.id = p.journal_id
+            LEFT JOIN LATERAL (SELECT e.id, e.status, e.reason_code FROM engine.posting_exceptions e
+                               WHERE e.organization_id = p.organization_id AND e.source_event_id = p.source_event_id ORDER BY e.created_at DESC LIMIT 1) x ON true
+            WHERE p.organization_id = {organizationId} AND p.source_module = ANY({moduleList}::text[])
+              AND p.document_date BETWEEN {from} AND {to} AND ({afterId}::uuid IS NULL OR p.source_event_id > {afterId}::uuid)
+            ORDER BY p.source_event_id
+            LIMIT {limit}
+            """).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Phase 4 C11b: primary-key lookup of processed events restricted to the company.</summary>
+    public async Task<IReadOnlyList<FeedSourceEventRow>> GetSourceEventsByIdsAsync(Guid organizationId, IReadOnlyCollection<Guid> sourceEventIds, CancellationToken cancellationToken)
+    {
+        var ids = sourceEventIds.Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        return await context.Database.SqlQuery<FeedSourceEventRow>($"""
+            SELECT p.source_event_id, p.event_code, p.source_module, p.source_document_type, p.source_document_id, p.document_date, p.outcome,
+                   p.journal_id, j.number AS journal_number, (j.reversed_by_journal_id IS NOT NULL) AS journal_reversed, x.id AS exception_id, x.status AS exception_status,
+                   x.reason_code AS exception_reason
+            FROM engine.processed_accounting_events p
+            LEFT JOIN engine.journals j ON j.id = p.journal_id
+            LEFT JOIN LATERAL (SELECT e.id, e.status, e.reason_code FROM engine.posting_exceptions e
+                               WHERE e.organization_id = p.organization_id AND e.source_event_id = p.source_event_id ORDER BY e.created_at DESC LIMIT 1) x ON true
+            WHERE p.organization_id = {organizationId} AND p.source_event_id = ANY({ids}::uuid[])
+            ORDER BY p.source_event_id
+            """).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Phase 4 C11b: posted, not reversed automatic journals sharing document and event code with another one.</summary>
+    public async Task<IReadOnlyList<FeedDuplicateJournalRow>> GetDuplicateJournalsAsync(Guid organizationId, IReadOnlyCollection<string> modules, DateOnly from, DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        var moduleList = modules.Distinct(StringComparer.Ordinal).ToArray();
+        return await context.Database.SqlQuery<FeedDuplicateJournalRow>($"""
+            WITH auto AS (
+                SELECT j.source_module, j.source_document_type, j.source_document_id, p.event_code, j.id AS journal_id, j.number AS journal_number
+                FROM engine.journals j
+                JOIN engine.processed_accounting_events p ON p.source_event_id = j.source_event_id AND p.organization_id = j.organization_id
+                WHERE j.organization_id = {organizationId} AND j.journal_type = 'Auto' AND j.status = 'Posted' AND j.reversed_by_journal_id IS NULL
+                  AND j.source_module = ANY({moduleList}::text[]) AND p.document_date BETWEEN {from} AND {to})
+            SELECT a.source_module, a.source_document_type, a.source_document_id, a.event_code, a.journal_id, a.journal_number
+            FROM auto a
+            WHERE (SELECT count(*) FROM auto b WHERE b.source_module = a.source_module AND b.source_document_type IS NOT DISTINCT FROM a.source_document_type
+                   AND b.source_document_id IS NOT DISTINCT FROM a.source_document_id AND b.event_code = a.event_code) > 1
+            ORDER BY a.source_module, a.source_document_type, a.source_document_id, a.event_code, a.journal_number
+            """).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Phase 4 C11b: current totals of the given accounts from the GL rows (every date).</summary>
+    public async Task<IReadOnlyList<FeedAccountBalanceRow>> GetAccountBalancesAsync(Guid organizationId, IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken)
+    {
+        var ids = accountIds.Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        return await context.Database.SqlQuery<FeedAccountBalanceRow>($"""
+            SELECT e.ledger_account_id, sum(e.base_debit) AS debit_total, sum(e.base_credit) AS credit_total
+            FROM engine.gl_entries e
+            WHERE e.organization_id = {organizationId} AND e.ledger_account_id = ANY({ids}::uuid[])
+            GROUP BY e.ledger_account_id
+            ORDER BY e.ledger_account_id
+            """).ToListAsync(cancellationToken);
+    }
 }

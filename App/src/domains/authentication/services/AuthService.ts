@@ -5,8 +5,8 @@ import type { AuthSession, ChangePasswordInput } from '../models/authModels';
  * implementation knows the login mechanism (forms login + JWT bearer + HttpOnly refresh cookie).
  */
 export interface AuthService {
-  /** Signs in. Rejects with AUTH_FAILED, PASSWORD_CHANGE_REQUIRED or RATE_LIMITED (AppError). */
-  login(username: string, password: string): Promise<void>;
+  /** Signs in; rememberMe asks the server for a longer session. Rejects with AUTH_FAILED, PASSWORD_CHANGE_REQUIRED or RATE_LIMITED (AppError). */
+  login(username: string, password: string, rememberMe: boolean): Promise<void>;
   /** Ends the session on the server and in every tab. Never rejects. */
   logout(): Promise<void>;
   /** Obtains a new access token with the refresh cookie (serialised across tabs). Resolves false when the session is gone. */
@@ -23,6 +23,8 @@ export interface AuthService {
   onChange(listener: (session: AuthSession | null) => void): () => void;
   /** Called when the session ended without a user action (refresh failed). Returns an unsubscribe function. */
   onSessionExpired(listener: () => void): () => void;
+  /** The user signed out, in this or another tab; told before the session is cleared. Returns the unsubscribe function. */
+  onSignedOut(listener: () => void): () => void;
   /** Reports that the session can no longer be used (e.g. a retried request was still 401). */
   expire(): void;
 }

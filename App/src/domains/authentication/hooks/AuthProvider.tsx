@@ -15,15 +15,19 @@ interface AuthState {
   readonly status: AuthStatus;
   readonly session: AuthSession | null;
   readonly sessionExpired: boolean;
+  readonly signedOut: boolean;
 }
+
+const INITIAL_STATE: AuthState = { status: 'initializing', session: null, sessionExpired: false, signedOut: false };
 
 /** Keeps the React state in step with the service and restores the session silently on page load (§1.13). */
 function useAuthState(): AuthState {
-  const [state, setState] = useState<AuthState>({ status: 'initializing', session: null, sessionExpired: false });
+  const [state, setState] = useState<AuthState>(INITIAL_STATE);
   useEffect(() => {
     const stopChange = authService.onChange((session) =>
-      setState((current) => ({ status: session ? 'authenticated' : 'anonymous', session, sessionExpired: session ? false : current.sessionExpired })));
-    const stopExpired = authService.onSessionExpired(() => setState({ status: 'anonymous', session: null, sessionExpired: true }));
+      setState((current) => ({ status: session ? 'authenticated' : 'anonymous', session, sessionExpired: !session && current.sessionExpired, signedOut: !session && current.signedOut })));
+    const stopExpired = authService.onSessionExpired(() => setState({ status: 'anonymous', session: null, sessionExpired: true, signedOut: false }));
+    const stopSignedOut = authService.onSignedOut(() => setState((current) => ({ ...current, signedOut: true })));
     void authService.refresh().then((restored) => {
       if (!restored) {
         setState((current) => (current.status === 'initializing' ? { ...current, status: 'anonymous' } : current));
@@ -32,6 +36,7 @@ function useAuthState(): AuthState {
     return () => {
       stopChange();
       stopExpired();
+      stopSignedOut();
     };
   }, []);
   return state;
@@ -42,7 +47,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   const state = useAuthState();
   const value = useMemo<AuthContextValue>(() => ({
     ...state,
-    login: (username, password) => authService.login(username, password),
+    login: (username, password, rememberMe) => authService.login(username, password, rememberMe),
     logout: () => authService.logout(),
     changePassword: (input) => authService.changePassword(input),
     switchOrganization: (organizationId) => authService.switchOrganization(organizationId),

@@ -140,7 +140,7 @@ public static class RunMapping
         await users.ResolveAsync(organizationId, userIds.Select(u => u?.ToString()), cancellationToken);
 
     public static RebuildRunDto ToDto(RebuildRun r, IReadOnlyDictionary<string, string> names) => new(
-        r.Id, r.Kind, r.Status, r.Reason, names.NameOf(r.RequestedByUserId?.ToString()) ?? (r.Kind == RebuildKinds.InitialLoad ? UserNameLabels.System : null),
+        r.Id, r.Kind, r.Status, r.Reason, names.NameOf(r.RequestedByUserId?.ToString()) ?? (r.Kind is RebuildKinds.InitialLoad or RebuildKinds.OperationalLoad ? UserNameLabels.System : null),
         r.RequestedAt, r.CompletedAt, r.EntriesLoaded, r.OpenItemsLoaded, r.LiveRowsMerged, r.Matched, r.Message);
 
     public static ReconciliationRunDto ToDto(ReconciliationRun r, IReadOnlyDictionary<string, string> names) => new(

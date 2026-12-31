@@ -1,0 +1,96 @@
+// Operational services contract (Sales, Purchasing, Inventory): the accounting source events each service published to the
+// Accounting Engine and the stock legs of its posted documents, for the Reporting service's operational reconciliation
+// (OperationalAccountingEvents.md §3, §4.3; Phase 4 C11b, E-C11-1). One contract, one implementation per service over its
+// own tables. Service tokens only (sales.accounting.reconcile, purchasing.accounting.reconcile or
+// inventory.accounting.reconcile, held by nexora-reporting); user tokens are refused. Every read filters by the requested
+// organisation. Read-only.
+// Versioning: breaking changes go into a new package (nexora.operations.v2); never renumber or reuse field numbers.
+// Dates are ISO yyyy-MM-dd; times ISO 8601 with offset; ids are GUID strings.
+// Author: admin@nexroa.com · Copyright (c) 2026 NEXORA
+syntax = "proto3";
+
+package nexora.operations.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Operations.V1";
+
+service AccountingSourceLedger {
+  // The service's accounting source events (one row per event sent to the Engine) whose document date is in [from, to],
+  // in event id order after after_id, at most limit rows. When event_ids is not empty the window and paging are ignored and
+  // exactly those events of the organisation are returned (at most 5000 ids). The first page (after_id empty, no
+  // event_ids) also lists the posted documents in the window that need accounting but have no source event.
+  rpc ListEvents (ListSourceEventsRequest) returns (ListSourceEventsReply);
+
+  // Posted documents whose stock leg (the Inventory answer) is Failed, or Pending since before older_than. Inventory
+  // answers an empty list (its documents are the stock legs).
+  rpc ListStockLegs (ListStockLegsRequest) returns (ListStockLegsReply);
+}
+
+message ListSourceEventsRequest {
+  string organization_id = 1;
+  string from = 2;
+  string to = 3;
+  // Last event id of the previous page; empty for the first page.
+  string after_id = 4;
+  // Page size (1..5000; larger values are reduced to the server maximum).
+  int32 limit = 5;
+  repeated string event_ids = 6;
+}
+
+message SourceEvent {
+  string event_id = 1;
+  string event_code = 2;
+  // The document type the Engine records (e.g. SalesInvoice, SupplierBill, StockSale).
+  string document_type = 3;
+  string document_id = 4;
+  string document_number = 5;
+  string document_date = 6;
+  string unit_id = 7;
+  // Pending, Posted or Failed.
+  string status = 8;
+  string journal_id = 9;
+  string journal_number = 10;
+  // Reason code and message of a Failed answer; empty otherwise.
+  string reason_code = 11;
+  string message = 12;
+  string published_at = 13;
+}
+
+// A posted document whose accounting status says it needs accounting but no source event exists for it.
+message DocumentWithoutEvent {
+  string document_type = 1;
+  string document_id = 2;
+  string document_number = 3;
+  string document_date = 4;
+  string unit_id = 5;
+  // The document's accounting status (Pending, Posted or Failed).
+  string accounting_status = 6;
+}
+
+message ListSourceEventsReply {
+  repeated SourceEvent events = 1;
+  string last_id = 2;
+  bool has_more = 3;
+  repeated DocumentWithoutEvent documents_without_event = 4;
+}
+
+message ListStockLegsRequest {
+  string organization_id = 1;
+  // ISO 8601 time; Pending legs of documents posted before it are listed (Failed legs always).
+  string older_than = 2;
+}
+
+message StockLeg {
+  string document_type = 1;
+  string document_id = 2;
+  string document_number = 3;
+  string document_date = 4;
+  string unit_id = 5;
+  // Pending or Failed.
+  string stock_status = 6;
+  string message = 7;
+  string posted_at = 8;
+}
+
+message ListStockLegsReply {
+  repeated StockLeg legs = 1;
+}

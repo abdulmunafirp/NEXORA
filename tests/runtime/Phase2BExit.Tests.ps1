@@ -48,7 +48,7 @@ function New-P2bUser([string] $Name, [string[]] $Permissions) {
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_P2B_$($p2bTag)_$Name".ToUpper(); name = "RT exit 2B $p2bTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $p2b.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -198,7 +198,7 @@ Invoke-TestCase 'P2B-EX-00' 'Set-up: company with branch B1, standard chart, FY2
     $p2b.Branch = New-P2bUser 'branch' @('accounts.bank.view', 'accounts.bank.reconcile')
     $scope = Invoke-Api PUT "$UserAdminUrl/api/v1/users/$($p2b.Branch.Id)/data-scopes?organizationId=$($p2b.Company)" (@{ scopes = @(@{ scopeType = 'Unit'; unitId = $p2b.B1; includeDescendants = $true }) } | ConvertTo-Json -Compress -Depth 5)
     Assert-Equal 200 $scope.Code "data scope B1 ($($scope.Body))"
-    $c = Invoke-P2bAs $p2b.Clerk POST "$p2bAccounts/parties" @{ code = "C-$p2bTag"; name = 'RT exit 2B customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $p2b.Receivable }
+    $c = New-RtParty $p2b.Clerk @{ code = "C-$p2bTag"; name = 'RT exit 2B customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $p2b.Receivable }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $p2b.Customer = $c.Json.data.id
     $b = Invoke-P2bAs $p2b.Clerk POST "$p2bAccounts/bank-accounts" @{ kind = 'Bank'; ledgerAccountId = $p2b.BankLedger; name = "RT exit bank $p2bTag" }

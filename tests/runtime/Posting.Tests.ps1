@@ -4,12 +4,13 @@
     Dot-sourced by Invoke-RuntimeTests.ps1.
 
 .DESCRIPTION
-    PE-00..PE-11 (PostingEngine.md §2, Phase2A_Sprint8_Plan.md C8): JV-FY2026-000001 with GL rows equal to the lines,
+    PE-00..PE-12 (PostingEngine.md §2, Phase2A_Sprint8_Plan.md C8): JV-FY2026-000001 with GL rows equal to the lines,
     balances, audit and the base-currency lock; idempotent parallel posts; a soft-close after approval refuses the post
     without consuming a number; 50 parallel postings give consecutive numbers while a failing one leaves no gap; the
     second line of segregation of duties; append-only GL rows for the runtime role and the owner; reversal (swapped
-    amounts, idempotent repeat, a reversal cannot be reversed); balances equal the GL rows; the GL rows endpoint; and,
-    with -IncludeOutageTests, Accounting Configuration stopped during a post.
+    amounts, idempotent repeat, a reversal cannot be reversed); balances equal the GL rows; the GL rows endpoint; with
+    -IncludeOutageTests, Accounting Configuration stopped during a post; and PE-12, a duplicate post / reverse forced into
+    the window between the stored-result check and the journal read (C13 fix 3).
 
     Each run creates its own company (USD) with one branch, applies the standard chart and creates FY2026 (January Open).
     No approval rules exist in it, so submitted journals are approved automatically by the Workflow service.
@@ -274,4 +275,94 @@ if ($IncludeOutageTests) {
         }
         Assert-Equal 'Posted' (Invoke-PeAs $pe.Clerk POST "$peJournals/$($pe.Pending)/post").Json.data.status 'posts after recovery'
     }
+}
+
+# ---- PE-12: the duplicate-request window forced (C13 fix 3) ------------------------------------------------------------
+# A request whose first stored-result check runs before a concurrent duplicate commits, and whose journal read runs after
+# it, must return the stored result (200, same number), not 409. The window is forced with two test-only devices:
+#   1. a deferred constraint trigger on engine.posting_requests (this journal and action only) sleeps at COMMIT, so
+#      request A has written its result but not committed it;
+#   2. a separate session asks for an ACCESS EXCLUSIVE lock on engine.journal_lines and holds it longer than A sleeps,
+#      so request B (whose first check saw nothing) blocks on its journal read and reads the journal only after A
+#      committed. Before the fix B answered 409 journal.not_approved / journal.not_reversible.
+function Start-PeRequest($User, [string] $Url, $Body = $null) {
+    Add-Type -AssemblyName System.Net.Http
+    $client = New-Object System.Net.Http.HttpClient
+    $client.Timeout = [TimeSpan]::FromSeconds(120)
+    $message = New-Object System.Net.Http.HttpRequestMessage ([System.Net.Http.HttpMethod]::Post), $Url
+    $message.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue 'Bearer', $User.Token
+    $json = if ($null -eq $Body) { '{}' } else { $Body | ConvertTo-Json -Compress }
+    $message.Content = New-Object System.Net.Http.StringContent $json, ([Text.Encoding]::UTF8), 'application/json'
+    [pscustomobject]@{ Client = $client; Task = $client.SendAsync($message) }
+}
+
+function Complete-PeRequest($Pending) {
+    try {
+        $null = $Pending.Task.Wait(120000)
+        $text = $Pending.Task.Result.Content.ReadAsStringAsync().Result
+        [pscustomobject]@{ Code = [int]$Pending.Task.Result.StatusCode; Body = $text; Json = $(try { $text | ConvertFrom-Json } catch { $null }) }
+    }
+    finally { $Pending.Client.Dispose() }
+}
+
+# The lock session: psql in its own process (the password only in that process's environment, never in a file).
+function Start-PeLockSession([int] $Seconds) {
+    $file = Join-Path $env:TEMP "rt-pe12-$peTag.sql"
+    Set-Content -Path $file -Encoding ascii -Value "begin; lock table engine.journal_lines in access exclusive mode; select pg_sleep($Seconds); commit;"
+    $env:PGPASSWORD = Get-NexoraCredential 'PostgresPassword'
+    $env:PGAPPNAME = 'rt-pe12-lock'
+    try {
+        Start-Process -FilePath $script:Psql -ArgumentList @('-h', 'localhost', '-p', "$NexoraPostgresPort", '-U', $NexoraDbRole, '-d', $peDb, '-X', '-q', '-f', "`"$file`"") `
+            -NoNewWindow -PassThru -RedirectStandardOutput "$file.out" -RedirectStandardError "$file.err"
+    }
+    finally { Remove-Item Env:\PGPASSWORD, Env:\PGAPPNAME -ErrorAction SilentlyContinue }
+}
+
+# Runs A, then B inside the forced window; returns @(A, B) and asserts B was really inside it. The runtime-test role sees
+# neither the Engine's sessions in pg_stat_activity nor its uncommitted rows, so the states are read from what it can see:
+# a sequence the trigger advances before it sleeps (sequences are not transactional) and pg_locks (visible to every role).
+function Invoke-PeForcedDuplicate([string] $JournalId, [string] $Action, [string] $Url, $Body) {
+    $fn = "rt_pe12_$($peTag)_$Action".ToLowerInvariant() -replace '[^a-z0-9_]', ''
+    Invoke-Sql ("create sequence engine.$($fn)_seq; " +
+        "create function engine.$fn() returns trigger language plpgsql security definer set search_path = pg_catalog as `$`$ begin " +
+        "perform nextval('engine.$($fn)_seq'); perform pg_sleep(8); return null; end `$`$; " +
+        "create constraint trigger $fn after insert on engine.posting_requests deferrable initially deferred for each row " +
+        "when (new.journal_id = '$JournalId' and new.action = '$Action') execute function engine.$fn();") -Database $peDb | Out-Null
+    $lock = $null
+    try {
+        $a = Start-PeRequest $pe.Clerk $Url $Body
+        Wait-Until { (Get-PeScalar "select is_called from engine.$($fn)_seq;") -eq 't' -or $a.Task.IsCompleted } 30 'request A held at its commit'
+        if ($a.Task.IsCompleted) { $early = Complete-PeRequest $a; throw "A was not held at its commit: $($early.Code) $($early.Body)" }
+        $lock = Start-PeLockSession 11
+        Wait-Until { [bool](Get-PeScalar "select pid from pg_stat_activity where datname = '$peDb' and application_name = 'rt-pe12-lock';") } 15 'lock session connected'
+        $lockPid = Get-PeScalar "select pid from pg_stat_activity where datname = '$peDb' and application_name = 'rt-pe12-lock';"
+        Wait-Until { [int](Get-PeScalar "select count(*) from pg_locks where pid = $lockPid and relation = 'engine.journal_lines'::regclass and mode = 'AccessExclusiveLock';") -ge 1 } 15 'lock session holding or queued for the journal_lines lock'
+        $b = Start-PeRequest $pe.Clerk $Url $Body
+        Wait-Until { [int](Get-PeScalar "select count(*) from pg_locks where pid <> $lockPid and relation = 'engine.journal_lines'::regclass and not granted;") -ge 1 -or $b.Task.IsCompleted } 15 'request B blocked on its journal read'
+        Assert-Equal '0' (Get-PeScalar "select count(*) from engine.posting_requests where journal_id = '$JournalId' and action = '$Action';") 'B passed its first check before A committed (no stored result visible)'
+        if ($b.Task.IsCompleted) { $early = Complete-PeRequest $b; throw "B was not held on its journal read: $($early.Code) $($early.Body)" }
+        Assert-True (-not $a.Task.IsCompleted) 'A still held at its commit while B waits'
+        $ra = Complete-PeRequest $a
+        $rb = Complete-PeRequest $b
+        @($ra, $rb)
+    }
+    finally {
+        if ($lock -and -not $lock.HasExited) { $lock.WaitForExit(30000) | Out-Null }
+        Invoke-Sql "drop trigger if exists $fn on engine.posting_requests; drop function if exists engine.$fn(); drop sequence if exists engine.$($fn)_seq;" -Database $peDb -AllowFailure | Out-Null
+        Remove-Item (Join-Path $env:TEMP "rt-pe12-$peTag.sql*") -ErrorAction SilentlyContinue
+    }
+}
+
+Invoke-TestCase 'PE-12' 'Duplicate request inside the race window (C13 fix 3, forced): the duplicate whose first check ran before the other committed and whose journal read ran after it gets the stored result (200, same number / reversal), not 409; one posting, one reversal' {
+    $id = New-PeApproved 1200
+    $posted = @(Invoke-PeForcedDuplicate $id 'post' "$peJournals/$id/post" $null)
+    Assert-Equal '200,200' "$($posted[0].Code),$($posted[1].Code)" "both posts answered 200 ($($posted[0].Body) / $($posted[1].Body))"
+    Assert-True ([bool]$posted[0].Json.data.number -and $posted[0].Json.data.number -eq $posted[1].Json.data.number) "same number for both ($($posted[0].Json.data.number) / $($posted[1].Json.data.number))"
+    Assert-Equal '2|1' "$(Get-PeScalar "select count(*) from engine.gl_entries where journal_id = '$id';")|$(Get-PeScalar "select count(*) from engine.posting_requests where journal_id = '$id' and action = 'post';")" 'GL rows written once, one stored result'
+
+    $body = @{ rowVersion = (Get-PeJournal $id).rowVersion }
+    $reversed = @(Invoke-PeForcedDuplicate $id 'reverse' "$peJournals/$id/reverse" $body)
+    Assert-Equal '200,200' "$($reversed[0].Code),$($reversed[1].Code)" "both reverses answered 200 ($($reversed[0].Body) / $($reversed[1].Body))"
+    Assert-True ([bool]$reversed[0].Json.data.reversalJournalId -and $reversed[0].Json.data.reversalJournalId -eq $reversed[1].Json.data.reversalJournalId) 'same reversal for both'
+    Assert-Equal '1|Reversed' "$(Get-PeScalar "select count(*) from engine.journals where reversal_of_journal_id = '$id';")|$((Get-PeJournal $id).status)" 'one reversal journal, original Reversed'
 }

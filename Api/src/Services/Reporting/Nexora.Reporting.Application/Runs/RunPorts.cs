@@ -10,7 +10,11 @@ public interface IProjectionRunStore
 
     void Add(ReconciliationRun run);
 
+    /// <summary>The latest ledger run (initial load, manual rebuild, upgrade).</summary>
     Task<RebuildRun?> LatestRebuildAsync(Guid organizationId, CancellationToken cancellationToken);
+
+    /// <summary>C12a: the latest operational load or rebuild run.</summary>
+    Task<RebuildRun?> LatestOperationalRunAsync(Guid organizationId, CancellationToken cancellationToken);
 
     Task<ReconciliationRun?> LatestReconciliationAsync(Guid organizationId, CancellationToken cancellationToken);
 

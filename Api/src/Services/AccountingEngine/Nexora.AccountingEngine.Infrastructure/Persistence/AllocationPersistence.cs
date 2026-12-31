@@ -96,6 +96,13 @@ public sealed class AllocationRepository(AccountingEngineDbContext context) : IA
             .OrderBy(i => i.DueDate).ThenBy(i => i.DocumentDate).ThenBy(i => i.JournalNumber)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> OpenItemIdsByRefAsync(Guid organizationId, Guid partyId, Guid ledgerAccountId, string side, string documentRef, CancellationToken cancellationToken) =>
+        await context.OpenItems.IgnoreQueryFilters().AsNoTracking()
+            .Where(i => i.OrganizationId == organizationId && i.PartyId == partyId && i.LedgerAccountId == ledgerAccountId && i.Side == side && OpenStatuses.Contains(i.Status) && i.DocumentRef == documentRef)
+            .OrderBy(i => i.DueDate).ThenBy(i => i.DocumentDate).ThenBy(i => i.JournalNumber)
+            .Select(i => i.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<Allocation?> GetAsync(Guid organizationId, Guid id, CancellationToken cancellationToken) =>
         context.Allocations.FirstOrDefaultAsync(a => a.OrganizationId == organizationId && a.Id == id, cancellationToken);
 

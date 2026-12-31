@@ -19,7 +19,7 @@ export default function ReportingStatusPage() {
   const [refreshToken, setRefreshToken] = useState(0);
   const data = state.data;
   const refresh = useCallback(() => { void reload(); setRefreshToken((t) => t + 1); }, [reload]);
-  useRunningRefresh(data?.running === true, refresh);
+  useRunningRefresh(data?.running === true || data?.operational.running === true, refresh);
   const subtitle = data ? `${data.organizationCode} – ${data.organizationName}: how current and complete the reporting data is.` : 'How current and complete the reporting data is.';
   return (
     <div className="flex flex-col gap-6">

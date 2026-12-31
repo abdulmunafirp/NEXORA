@@ -1,0 +1,39 @@
+// Inventory contract: the company's current stock value for the Reporting service's operational reconciliation (check S,
+// OperationalAccountingEvents.md §3.1, §4.3; Phase 4 C11b, E-C11-1). Totals only – no piece cost leaves the service.
+// Service tokens only (inventory.accounting.reconcile, held by nexora-reporting); user tokens are refused.
+// Versioning: breaking changes go into a new package (nexora.inventory.v2); never renumber or reuse field numbers.
+// Amounts are invariant-culture decimal strings in the base currency.
+// Author: admin@nexroa.com · Copyright (c) 2026 NEXORA
+syntax = "proto3";
+
+package nexora.inventory.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Inventory.V1";
+
+service StockValuation {
+  // Pieces still held at cost, open specific lots at their open cost and average lots at the value of their metal's
+  // company-wide pool, in every location (karigar, in-transit and melting locations included). The pool value of a metal
+  // is allocated to its open average lots by fine weight, the last lot taking the remainder, so the rows of each split add
+  // up to the total exactly.
+  rpc GetTotals (GetStockTotalsRequest) returns (GetStockTotalsReply);
+}
+
+message GetStockTotalsRequest {
+  string organization_id = 1;
+}
+
+message StockValueRow {
+  // Location type (Showroom, Counter, Safe, Karigar, InTransit, Melting) or item category code.
+  string key = 1;
+  string name = 2;
+  string value = 3;
+}
+
+message GetStockTotalsReply {
+  string total = 1;
+  repeated StockValueRow by_location_type = 2;
+  repeated StockValueRow by_category = 3;
+  // Counts behind the total (information).
+  int32 pieces = 4;
+  int32 lots = 5;
+}

@@ -42,6 +42,19 @@
     "reports.receivable-ageing": { "page": { "orientation": "landscape" } },
     "reports.payable-ageing": { "page": { "orientation": "landscape" } },
     "reports.receivable-statement": { "page": { "orientation": "portrait" } },
-    "reports.payable-statement": { "page": { "orientation": "portrait" } }
+    "reports.payable-statement": { "page": { "orientation": "portrait" } },
+    "sales-invoice": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "sales-order": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "sales-advance": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "sales-receipt": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "sales-refund": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "sales-credit-note": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "sales-old-gold": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "sales-old-gold-return": { "page": { "orientation": "portrait" }, "header": { "show": { "taxId": false } } },
+    "inventory.tag-labels": {
+      "page": { "orientation": "portrait", "marginsMm": { "top": 8, "right": 8, "bottom": 10, "left": 8 } },
+      "header": { "visible": false },
+      "footer": { "text": "", "pageNumbers": false }
+    }
   }
 }

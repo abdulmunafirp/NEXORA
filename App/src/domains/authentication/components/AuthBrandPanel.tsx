@@ -1,59 +1,74 @@
 import { appConfig } from '@/config/env';
-import { brandColors } from '@/shared/theme/theme';
+import { BrandLogo } from '@/shared/layout/BrandMark';
+import { u } from '@/shared/layout/referenceScale';
 
-const GOLD_TEXT = {
-  backgroundImage: `linear-gradient(160deg, #d9b86a 0%, ${brandColors.accent} 55%, #8f6b22 100%)`,
-  WebkitBackgroundClip: 'text',
-  backgroundClip: 'text',
-  color: 'transparent',
+/** Photo of the client's brand guide (docs/UI/reference/YOA.pdf, page 6), served from public/branding: replaceable without a rebuild. */
+const PHOTO = `${import.meta.env.BASE_URL}branding/login-photo.webp`;
+
+/** Brand lines, colours and typefaces of the same guide. */
+const BRAND_LINE = 'Emotions Beyond Status';
+const BRAND_PROMISE = 'Your Own Aura';
+const BRAND = {
+  navy: '#000916', gold: '#d2a552', cream: '#fff6e9',
+  display: "'Julius Sans One', var(--font-sans)", text: "'Quicksand Variable', var(--font-sans)",
 } as const;
 
-const TAGLINE: readonly string[] = ['Smarter', 'Simpler', 'Stronger'];
+/** The photo runs into navy at the bottom, so the brand line stays readable. */
+const PANEL_BACKGROUND = [
+  'linear-gradient(180deg, rgb(0 9 22 / 0%) 44%, rgb(0 9 22 / 6%) 53%, rgb(0 9 22 / 30%) 64%, rgb(0 9 22 / 72%) 76%, rgb(0 9 22 / 92%) 88%, #000916 100%)',
+  `url("${PHOTO}") center / cover no-repeat`,
+  BRAND.navy,
+].join(', ');
 
-const DESCRIPTION =
-  'Powering businesses with innovative technology, intelligent automation, and smart digital solutions that simplify operations and drive meaningful growth. ' +
-  'Nexora brings people, processes, and business information together through a unified, flexible, and scalable platform designed to meet the evolving needs of modern organisations. ' +
-  'We empower businesses to enhance productivity, make smarter decisions, and unlock new opportunities through seamless digital experiences. ' +
-  'Our vision is to transform the way businesses work today while building a smarter, more connected, and successful tomorrow.';
+/** Wait after the page opens before the brand line appears, in ms (styles: .brand-* in styles/index.css). */
+const BRAND_DELAY = 1000;
 
-/** Gold initial of the application name (the brand mark of the sign-in pages). */
-export function BrandMonogram({ className }: { readonly className: string }) {
-  return <span aria-hidden="true" className={`font-bold leading-none ${className}`} style={GOLD_TEXT}>{appConfig.appName.charAt(0)}</span>;
+/** Start of the first letter, after the gold rule, and the time between two letters, in ms. */
+const LETTERS = { start: BRAND_DELAY + 450, step: 45 } as const;
+
+/** The brand line, letter by letter; screen readers get it as one text. Words never break inside. */
+function AnimatedBrandLine() {
+  const words = BRAND_LINE.split(' ');
+  const firstLetter = (word: number) => words.slice(0, word).join(' ').length;
+  return (
+    <>
+      <span className="sr-only">{BRAND_LINE}</span>
+      <span aria-hidden="true">
+        {words.map((word, index) => (
+          <span key={word} className="inline-block whitespace-nowrap" style={{ marginRight: '0.28em' }}>
+            {[...word].map((letter, position) => (
+              <span key={`${letter}${position}`} className="brand-letter" style={{ animationDelay: `${LETTERS.start + (firstLetter(index) + position) * LETTERS.step}ms` }}>{letter}</span>
+            ))}
+          </span>
+        ))}
+      </span>
+    </>
+  );
 }
 
-/** Navy rail on the left edge (tablet and desktop): monogram and a short gold rule. */
-export function AuthSideRail() {
+/** Logo, client name and tagline (top left of the panel). */
+function PanelBrand() {
   return (
-    <div className="hidden w-[60px] shrink-0 flex-col items-center gap-10 pt-8 md:flex" style={{ background: brandColors.primaryDeep }}>
-      <BrandMonogram className="text-3xl" />
-      <span className="h-24 w-px" style={{ background: brandColors.accent }} />
+    <div className="flex items-center" style={{ gap: u(12) }}>
+      <BrandLogo variant="gold" size={u(36)} />
+      <div className="flex flex-col" style={{ color: BRAND.navy }}>
+        <span style={{ fontFamily: BRAND.display, fontSize: u(19), lineHeight: u(21) }}>{appConfig.appName}</span>
+        <span className="font-semibold" style={{ fontSize: u(10.5), lineHeight: u(15), letterSpacing: '0.16em' }}>{appConfig.appTagline}</span>
+      </div>
     </div>
   );
 }
 
-function Tagline() {
-  return (
-    <p className="m-0 flex items-center gap-4 text-sm font-medium uppercase tracking-[0.3em] text-ink">
-      {TAGLINE.map((word, i) => (
-        <span key={word} className="flex items-center gap-4">
-          {i > 0 && <span aria-hidden="true">•</span>}
-          {word}
-        </span>
-      ))}
-    </p>
-  );
-}
-
-/** Left side of the sign-in page (desktop): monogram with the application name, tagline and a short description. */
+/** Left half of the sign-in pages on desktops: one brand photo with the client's brand line. */
 export function AuthBrandPanel() {
   return (
-    <aside className="hidden max-w-[460px] flex-col gap-3 self-start pt-[8vh] lg:flex">
-      <div className="flex items-center gap-5">
-        <BrandMonogram className="text-[72px]" />
-        <span className="text-[30px] font-semibold leading-none" style={{ color: brandColors.primaryDeep }}>{appConfig.appName}</span>
+    <aside className="hidden w-1/2 shrink-0 flex-col justify-between lg:flex" style={{ background: PANEL_BACKGROUND, padding: u(40), fontFamily: BRAND.text, letterSpacing: 0 }}>
+      <PanelBrand />
+      <div className="flex flex-col">
+        <span aria-hidden="true" className="brand-rule" style={{ width: u(44), height: u(2), background: BRAND.gold, animationDelay: `${BRAND_DELAY}ms` }} />
+        <p style={{ margin: `${u(20)} 0 0`, fontFamily: BRAND.display, fontSize: u(36), lineHeight: u(44), color: BRAND.cream }}><AnimatedBrandLine /></p>
+        <p className="brand-promise font-medium" style={{ margin: `${u(8)} 0 0`, fontSize: u(15), lineHeight: u(22), letterSpacing: '0.06em', color: BRAND.gold, animationDelay: `${LETTERS.start + BRAND_LINE.length * LETTERS.step + 200}ms` }}>{BRAND_PROMISE}</p>
       </div>
-      <Tagline />
-      <p className="m-0 text-base leading-relaxed text-ink-muted">{DESCRIPTION}</p>
     </aside>
   );
 }

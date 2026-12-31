@@ -6,6 +6,10 @@
 interface RuntimeConfig {
   apiBaseUrl?: string;
   appName?: string;
+  appTagline?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  contactAddress?: string;
 }
 
 declare global {
@@ -14,9 +18,19 @@ declare global {
   }
 }
 
+/** Contact details on the public homepage; undefined ones are not shown. */
+export interface ContactConfig {
+  readonly phone: string | undefined;
+  readonly email: string | undefined;
+  readonly address: string | undefined;
+}
+
 export interface AppConfig {
   readonly apiBaseUrl: string;
   readonly appName: string;
+  /** Text below the client name; undefined: the active organisation is shown there. */
+  readonly appTagline: string | undefined;
+  readonly contact: ContactConfig;
   readonly mode: string;
 }
 
@@ -44,6 +58,12 @@ function loadConfig(): AppConfig {
   return Object.freeze({
     apiBaseUrl: requireHttpUrl(pickValue(runtime.apiBaseUrl, import.meta.env.VITE_API_BASE_URL), 'apiBaseUrl'),
     appName: pickValue(runtime.appName, import.meta.env.VITE_APP_NAME) ?? 'NEXORA',
+    appTagline: pickValue(runtime.appTagline, import.meta.env.VITE_APP_TAGLINE),
+    contact: {
+      phone: pickValue(runtime.contactPhone, import.meta.env.VITE_CONTACT_PHONE),
+      email: pickValue(runtime.contactEmail, import.meta.env.VITE_CONTACT_EMAIL),
+      address: pickValue(runtime.contactAddress, import.meta.env.VITE_CONTACT_ADDRESS),
+    },
     mode: import.meta.env.MODE,
   });
 }

@@ -1,0 +1,35 @@
+// Sales contract: customers' old-gold metal balances for the Reporting service's operational reconciliation (check C,
+// OldGoldExchange.md OG-13; Phase 4 C14b). Service tokens only (sales.accounting.reconcile, held by nexora-reporting);
+// user tokens are refused.
+// Versioning: breaking changes go into a new package (nexora.sales.v2); never renumber or reuse field numbers.
+// Amounts are invariant-culture decimal strings in the base currency; weights in grams, 3 decimals.
+// Author: admin@nexroa.com · Copyright (c) 2026 NEXORA
+syntax = "proto3";
+
+package nexora.sales.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Sales.V1";
+
+service CustomerMetalLedger {
+  // Σ carried value of every customer metal balance (the value held on Old gold payable - customers), split per branch and metal.
+  rpc GetBalances (GetCustomerMetalBalancesRequest) returns (GetCustomerMetalBalancesReply);
+}
+
+message GetCustomerMetalBalancesRequest {
+  string organization_id = 1;
+}
+
+message CustomerMetalValueRow {
+  string unit_id = 1;
+  string metal_id = 2;
+  string fine_weight = 3;
+  string carried_value = 4;
+}
+
+message GetCustomerMetalBalancesReply {
+  string carried_value_total = 1;
+  repeated CustomerMetalValueRow rows = 2;
+  // Any posted old-gold receipt (paid immediately or credited to a balance), balance return or invoice credit, including later cancelled or
+  // reversed ones. Explicit presence: a reply without it (an older Sales) is not "no activity".
+  optional bool has_activity = 3;
+}

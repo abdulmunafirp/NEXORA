@@ -134,5 +134,12 @@ internal static class AccountingConfigUniqueConstraints
         const string contiguous = "Financial years of a company are contiguous and never overlap.";
         UniqueViolations.Register("ix_financial_years_organization_id_start_date", CalendarErrors.YearNotContiguous, contiguous);
         UniqueViolations.Register("ex_financial_years_no_overlap", CalendarErrors.YearNotContiguous, contiguous);
+
+        // Tax configuration (Phase 4 C2): the same codes as the application's own checks.
+        UniqueViolations.Register("ex_tax_registrations_no_overlap", Application.Tax.TaxErrors.RegistrationOverlap, "The unit already has an active registration for these dates.");
+        UniqueViolations.Register("ux_tax_registrations_gstin_active", Application.Tax.TaxErrors.GstinDuplicate, "Another active registration of this company has this GSTIN.");
+        UniqueViolations.Register("ux_tax_codes_code_ci", Application.Tax.TaxErrors.CodeDuplicate, "The tax code is already used by this company (codes are compared ignoring case).");
+        UniqueViolations.Register("ux_tax_rate_versions_code_date", Application.Tax.TaxErrors.RateDuplicate, "The tax code already has a rate version with this effective-from date.");
+        UniqueViolations.Register("ux_hsn_codes_code", Application.Tax.TaxErrors.HsnDuplicate, "The HSN / SAC code is already used by this company.");
     }
 }

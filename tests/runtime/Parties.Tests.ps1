@@ -35,7 +35,7 @@ function New-PtUser([string] $Name, [string[]] $Permissions) {
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     if ($Permissions.Count -gt 0) {
         $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_PT_$($ptTag)_$Name".ToUpper(); name = "RT parties $ptTag $Name" } | ConvertTo-Json -Compress)).Json.data
-        Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+        Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
         Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $pt.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     }
     $password = New-PolicyPassword
@@ -109,9 +109,11 @@ Write-Host "`n[PT] Parties and open items" -ForegroundColor Cyan
 
 Invoke-TestCase 'PT-00' 'Set-up: company, chart, FY2026; a clerk with party, journal and setting permissions; a viewer without party permissions' {
     Assert-True ([bool]$pt.Company) "company created ($($ptCreated.Body))"
-    $setup = New-PtUser 'setup' @('accounts.coa.apply-template', 'accounts.coa.view', 'accounts.year.view', 'accounts.year.create')
+    $setup = New-PtUser 'setup' @('accounts.coa.apply-template', 'accounts.coa.view', 'accounts.year.view', 'accounts.year.create', 'accounts.party.migrate')
     Assert-Equal 200 (Invoke-PtAs $setup POST "$GatewayUrl/api/v1/accounts/chart/apply-template" @{ templateCode = 'STANDARD-IFRS' }).Code 'chart applied'
     Assert-Equal 201 (Invoke-PtAs $setup POST "$GatewayUrl/api/v1/accounts/years" @{ code = 'FY2026'; startDate = '2026-01-01' }).Code 'FY2026 created'
+    # Phase 4 C1: a new company starts in Party service mode; this suite covers the 2B endpoints of an unmigrated company.
+    Set-RtEngineOwnedParties $setup
     $pt.Receivable = Get-PtAccount '1121'
     $pt.Payable = Get-PtAccount '2111'
     $pt.Cash = Get-PtAccount '1111'

@@ -1,0 +1,167 @@
+// Accounting Configuration tax contract (TaxConfiguration.md §1.1–§1.6; GetRegions since C1, the rest since C2).
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+// GetRegions: service or user tokens with accounts.tax.view. GetRegistration / GetCodes / Resolve: service tokens with
+// accounts.tax.resolve, or user tokens with accounts.tax.view for the token's own organisation.
+// Amounts and rates are invariant-culture decimal strings; dates are ISO yyyy-MM-dd; ids are GUID strings.
+// Resolution errors answer FAILED_PRECONDITION with the error code (tax.registration_missing, tax.code_unknown,
+// tax.rate_missing, tax.hsn_unknown, tax.state_unknown, tax.unit_invalid) at the start of the status detail.
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service TaxService {
+  // Tax regions (GST state / union territory codes) of a country, inactive included.
+  rpc GetRegions (GetTaxRegionsRequest) returns (GetTaxRegionsReply);
+  // The own GST registration of a unit, or of its nearest ancestor, in force on a date (GSTIN unmasked: printed on invoices).
+  rpc GetRegistration (GetTaxRegistrationRequest) returns (TaxRegistrationReply);
+  // A company's tax codes with their rate history, and its HSN / SAC codes.
+  rpc GetCodes (GetTaxCodesRequest) returns (GetTaxCodesReply);
+  // The GST of a document's lines (the only GST calculation; writes nothing).
+  rpc Resolve (ResolveTaxRequest) returns (ResolveTaxReply);
+}
+
+message GetTaxRegionsRequest {
+  // ISO 3166-1 alpha-2; empty = IN.
+  string country_code = 1;
+}
+
+message TaxRegion {
+  string id = 1;
+  string country_code = 2;
+  string code = 3;
+  string name = 4;
+  // SGST or UTGST.
+  string intra_state_component = 5;
+  bool active = 6;
+}
+
+message GetTaxRegionsReply {
+  repeated TaxRegion regions = 1;
+}
+
+message GetTaxRegistrationRequest {
+  string organization_id = 1;
+  string unit_id = 2;
+  string date = 3;
+}
+
+message TaxRegistrationReply {
+  string id = 1;
+  string unit_id = 2;
+  string gstin = 3;
+  string legal_name = 4;
+  string trade_name = 5;
+  string state_code = 6;
+  string state_name = 7;
+  // Regular or Composition.
+  string registration_type = 8;
+}
+
+message GetTaxCodesRequest {
+  string organization_id = 1;
+}
+
+message TaxRateVersion {
+  string id = 1;
+  string effective_from = 2;
+  string rate_percent = 3;
+  // Empty when the code has no cess.
+  string cess_percent = 4;
+}
+
+message TaxCode {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  // Goods or Service.
+  string kind = 4;
+  // Taxable, Exempt, NilRated or NonGst.
+  string treatment = 5;
+  bool active = 6;
+  repeated TaxRateVersion rates = 7;
+}
+
+message HsnCode {
+  string id = 1;
+  string code = 2;
+  // HSN or SAC.
+  string kind = 3;
+  string description = 4;
+  string default_tax_code_id = 5;
+  bool active = 6;
+}
+
+message GetTaxCodesReply {
+  repeated TaxCode codes = 1;
+  repeated HsnCode hsn_codes = 2;
+}
+
+message ResolveTaxLine {
+  string line_ref = 1;
+  // A tax code id, or empty to use the default tax code of hsn_code.
+  string tax_code_id = 2;
+  string hsn_code = 3;
+  string taxable_amount = 4;
+}
+
+message ResolveTaxRequest {
+  string organization_id = 1;
+  // The branch that sells (outward) or buys (inward).
+  string seller_unit_id = 2;
+  string document_date = 3;
+  // Outward or Inward.
+  string direction = 4;
+  // GST state code of the counterparty; empty for walk-in / unregistered consumers (place of supply = own state).
+  string counterparty_state_code = 5;
+  // The counterparty's registration type (Party master value); Overseas gives IGST and export_treatment_review.
+  string counterparty_registration_type = 6;
+  repeated ResolveTaxLine lines = 7;
+}
+
+message TaxComponent {
+  // CGST, SGST, UTGST, IGST or Cess.
+  string component = 1;
+  string rate_percent = 2;
+  string amount = 3;
+}
+
+message ResolvedTaxGroup {
+  string tax_code_id = 1;
+  string tax_code = 2;
+  string treatment = 3;
+  string rate_version_id = 4;
+  string rate_percent = 5;
+  string cess_percent = 6;
+  string taxable_amount = 7;
+  repeated TaxComponent components = 8;
+  string tax_amount = 9;
+}
+
+message ResolvedTaxLine {
+  string line_ref = 1;
+  string tax_code_id = 2;
+  string tax_code = 3;
+  string hsn_code = 4;
+  string rate_version_id = 5;
+  string taxable_amount = 6;
+  repeated TaxComponent components = 7;
+  string tax_amount = 8;
+}
+
+message ResolveTaxReply {
+  bool inter_state = 1;
+  bool composition_seller = 2;
+  bool export_treatment_review = 3;
+  // Document or Line.
+  string rounding_level = 4;
+  TaxRegistrationReply registration = 5;
+  repeated ResolvedTaxGroup groups = 6;
+  repeated ResolvedTaxLine lines = 7;
+  string taxable_amount = 8;
+  string tax_amount = 9;
+  string total_amount = 10;
+  // Store them on the document: posting detects a rate change (Phase4_Overview.md §4.4).
+  repeated string rate_version_ids = 11;
+}

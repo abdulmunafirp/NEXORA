@@ -36,7 +36,7 @@ function New-ObUser([string] $Name, [string[]] $Permissions) {
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_OB_$($obTag)_$Name".ToUpper(); name = "RT opening $obTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $ob.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -92,7 +92,7 @@ Invoke-TestCase 'OB-00' 'Set-up: company, standard chart, FY2026, customer C; a 
     foreach ($a in @(@('BankLedger', '1112'), @('Receivable', '1121'), @('Capital', '3100'), @('Retained', '3200'), @('Sales', '4100'))) { $ob[$a[0]] = Get-ObAccount $a[1] }
     $ob.Clerk = New-ObUser 'clerk' $obPermissions
     $ob.Viewer = New-ObUser 'viewer' @('accounts.opening.view')
-    $c = Invoke-ObAs $ob.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "C-$obTag"; name = 'RT opening customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $ob.Receivable }
+    $c = New-RtParty $ob.Clerk @{ code = "C-$obTag"; name = 'RT opening customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $ob.Receivable }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $ob.Customer = $c.Json.data.id
 }

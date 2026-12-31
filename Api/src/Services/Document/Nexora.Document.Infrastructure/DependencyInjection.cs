@@ -34,15 +34,24 @@ public static class DependencyInjection
             .Validate(o => o.MaxPerEntity is >= 1 and <= 200 && o.ScanAttempts is >= 1 and <= 10 && o.ScanPollSeconds is >= 1 and <= 600 && o.MaxUploadBytes is >= 1024 * 1024 and <= 200L * 1024 * 1024
                            && o.OrphanSweepMinutes is >= 1 and <= 10080 && o.CallTimeoutSeconds is >= 1 and <= 120 && Uri.TryCreate(o.EngineAddress, UriKind.Absolute, out _),
                 "Documents: MaxPerEntity 1-200, ScanAttempts 1-10, ScanPollSeconds 1-600, MaxUploadBytes 1-200 MB, OrphanSweepMinutes 1-10080, CallTimeoutSeconds 1-120, EngineAddress an absolute URL.")
+            .Validate(o => o.OwnerServices.All(s => s.Key.Length is >= 2 and <= 40 && s.Key.EndsWith('.') && Uri.TryCreate(s.Value, UriKind.Absolute, out _)),
+                "Documents:OwnerServices maps owner-type prefixes ending in '.' to absolute gRPC addresses.")
+            .Validate(o => o.Thumbnails.Size is >= 32 and <= 1024 && o.Thumbnails.Quality is >= 1 and <= 100 && o.Thumbnails.MaxSourcePixels is >= 1_000_000 and <= 200_000_000 && o.Thumbnails.MaxOwners is >= 1 and <= 200,
+                "Documents:Thumbnails: Size 32-1024, Quality 1-100, MaxSourcePixels 1-200 million, MaxOwners 1-200.")
             .ValidateOnStart();
 
         builder.AddNexoraDbContext<DocumentDbContext>();
         builder.AddNexoraRedisCache();
         builder.AddNexoraSettingsProvider();
         builder.Services.AddHttpContextAccessor();
-        builder.Services.AddGrpcClient<DocumentOwner.DocumentOwnerClient>(c => c.Address = Uri.TryCreate(settings.EngineAddress, UriKind.Absolute, out var uri)
-            ? uri
-            : throw new InvalidOperationException("Documents:EngineAddress must be configured."));
+        // One DocumentOwner client per owning service, named by owner-type prefix (Y15): accounts. → Engine, purchasing. → Purchasing.
+        foreach (var (prefix, address) in settings.EffectiveOwnerServices())
+        {
+            builder.Services.AddGrpcClient<DocumentOwner.DocumentOwnerClient>(prefix, c => c.Address = Uri.TryCreate(address, UriKind.Absolute, out var uri)
+                ? uri
+                : throw new InvalidOperationException($"Documents: the owner service address of '{prefix}' must be configured."));
+        }
+
 
         builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
         builder.Services.AddSingleton<FileSystemFileStore>();
@@ -59,6 +68,8 @@ public static class DependencyInjection
         builder.Services.AddScoped<IDocumentOwner, GrpcDocumentOwner>();
         builder.Services.AddScoped<IDocumentSettings, DocumentSettings>();
         builder.Services.AddScoped<DocumentService>();
+        builder.Services.AddSingleton<IThumbnailMaker, SkiaThumbnailMaker>();
+        builder.Services.AddScoped<ThumbnailService>();
         builder.Services.AddScoped<ScanProcessor>();
         builder.Services.AddHostedService<ScanWorker>();
         builder.Services.AddHostedService<OrphanSweepWorker>();

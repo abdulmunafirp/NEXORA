@@ -14,6 +14,7 @@ public static class AllocationErrors
     public const string AlreadyReversed = "allocation.already_reversed";
     public const string TargetMissing = "allocation.target_missing";
     public const string NotAllowed = "allocation.not_allowed";
+    public const string OutOfScope = "allocation.out_of_scope";
     public const string JournalAllocated = "journal.allocated";
 }
 
@@ -44,6 +45,12 @@ public interface IAllocationRepository
 
     /// <summary>Open (not settled, not reversed) items of a party and account on one side, oldest due first (then document date, number).</summary>
     Task<IReadOnlyList<OpenItem>> OpenItemsOnSideAsync(Guid organizationId, Guid partyId, Guid? ledgerAccountId, string side, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ids of the open (not settled, not reversed) items of a party and account on one side with this document reference,
+    /// oldest due first (then document date, number), regardless of data scope (C6 allocation by document ref).
+    /// </summary>
+    Task<IReadOnlyList<Guid>> OpenItemIdsByRefAsync(Guid organizationId, Guid partyId, Guid ledgerAccountId, string side, string documentRef, CancellationToken cancellationToken);
 
     Task<Allocation?> GetAsync(Guid organizationId, Guid id, CancellationToken cancellationToken);
 

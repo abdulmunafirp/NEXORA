@@ -1,0 +1,74 @@
+// Accounting Engine contract: a party's open items and the company's bank / cash accounts for operational payment screens
+// (SupplierPayments.md §1.2 / §1.6, C6 Z5).
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+// Service clients only (permission accounts.payables.lookup in the service token). The caller checks its own user and passes the
+// branches the user may see; amounts are decimal strings.
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service OpenItems {
+  // Open (not settled, not reversed) items of one party, oldest due first, with totals per side.
+  rpc ListForParty (ListForPartyRequest) returns (ListForPartyReply);
+}
+
+service BankAccountLookup {
+  // Active bank and cash accounts of the company (bank accounts are company-wide).
+  rpc List (ListBankAccountsRequest) returns (ListBankAccountsReply);
+}
+
+message ListForPartyRequest {
+  string organization_id = 1;
+  string party_id = 2;
+  // "Dr" / "Cr"; empty = both sides.
+  string side = 3;
+  // Branches whose items are returned; empty = every branch of the company.
+  repeated string unit_ids = 4;
+}
+
+message OpenItemInfo {
+  string id = 1;
+  string unit_id = 2;
+  string ledger_account_id = 3;
+  string journal_id = 4;
+  string journal_number = 5;
+  // Invoice / CreditNote / Advance / Opening.
+  string kind = 6;
+  string side = 7;
+  string document_ref = 8;
+  string document_date = 9;
+  string due_date = 10;
+  string original_amount = 11;
+  string open_amount = 12;
+}
+
+message ListForPartyReply {
+  bool party_found = 1;
+  repeated OpenItemInfo items = 2;
+  // Sums of the open amounts of the returned items.
+  string open_debit = 3;
+  string open_credit = 4;
+}
+
+message ListBankAccountsRequest {
+  string organization_id = 1;
+  // Branch of the document (informational: bank accounts are company-wide).
+  string unit_id = 2;
+}
+
+message BankAccountInfo {
+  reserved 2, 7;
+  string id = 1;
+  string name = 3;
+  // Bank / Cash.
+  string kind = 4;
+  // Last four characters behind a mask (never the full number).
+  string masked_number = 5;
+  string ledger_account_id = 6;
+}
+
+message ListBankAccountsReply {
+  repeated BankAccountInfo accounts = 1;
+}

@@ -2,6 +2,7 @@ import { Alert, Card, Descriptions, Tag, Typography } from 'antd';
 import { formatDateTimeOrEmpty } from '@/shared/formatting/dateFormat';
 import { userLabel } from '@/shared/formatting/userLabel';
 import type { ProjectionStatus } from '../models/projectionModels';
+import { OperationalDataCard } from './OperationalDataCard';
 import { checksumLabel, companyStatusColor, companyStatusLabel, count, freshnessTag, runColor, runLabel } from './statusLabels';
 
 const orDash = (value: string) => value || '—';
@@ -14,6 +15,7 @@ export function StatusCards({ status }: { readonly status: ProjectionStatus }) {
       <FreshnessCard status={status} />
       <ReconciliationCard status={status} />
       <RebuildCard status={status} />
+      <OperationalDataCard status={status.operational} />
     </div>
   );
 }

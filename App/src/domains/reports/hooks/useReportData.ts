@@ -2,22 +2,40 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AppError } from '@/shared/errors/AppError';
 import { useAsyncData } from '@/shared/hooks/useAsyncData';
-import { NOT_READY_MAX_TRIES, NOT_READY_RETRY_MS, type ReportKey } from '../models/reportModels';
+import { NOT_READY_MAX_TRIES, NOT_READY_RETRY_MS, type ReportForm, type ReportKey } from '../models/reportModels';
 import { paramsFromSearch, toSearch, type ReportParams } from '../models/reportParams';
 import { reportService } from '../services/reportService';
 
-/** Parameter lists of a report screen. */
+/** True while the company's operational data is loading: the form's lists (metals, locations, categories …) are not complete yet. */
+const isPreparing = (form: ReportForm | undefined) =>
+  form?.operationalStatus != null && form.operationalStatus !== 'Live' && form.operationalStatus !== 'Rebuilding';
+
+/**
+ * Parameter lists of a report screen. Opening an operational report starts the company's first load on the server; the form
+ * is read again every 5 s, up to six times, until that data is there (`preparing`).
+ */
 export function useReportForm(report: ReportKey | 'layouts') {
-  return useAsyncData((signal) => reportService.form(report, signal), [report]);
+  const { state, reload } = useAsyncData((signal) => reportService.form(report, signal), [report]);
+  const [tries, setTries] = useState(0);
+  const preparing = isPreparing(state.data);
+  const waiting = preparing && tries < NOT_READY_MAX_TRIES;
+  const due = waiting && state.phase !== 'loading';
+  useEffect(() => {
+    if (!due) return undefined;
+    const timer = window.setTimeout(() => { setTries(tries + 1); void reload(); }, NOT_READY_RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [due, tries, reload]);
+  const retryNow = useCallback(() => { setTries(0); void reload(); }, [reload]);
+  return { state, reload: retryNow, preparing, waiting, tries };
 }
 
-/** The applied parameters (URL query, W2) and `apply` to run the report with new ones. */
-export function useAppliedParams(keys: readonly string[]) {
+/** The applied parameters (URL query, W2) and `apply` to run the report with new ones (`replace`: without a history entry). */
+export function useAppliedParams(keys: readonly string[], multi?: readonly string[]) {
   const [search, setSearch] = useSearchParams();
   const query = search.toString();
-  // `keys` is a module constant of the screen; the query string identifies the parameters.
-  const applied = useMemo(() => paramsFromSearch(new URLSearchParams(query), keys), [query, keys]);
-  const apply = useCallback((params: ReportParams) => setSearch(toSearch(params)), [setSearch]);
+  // `keys` and `multi` are module constants of the screen; the query string identifies the parameters.
+  const applied = useMemo(() => paramsFromSearch(new URLSearchParams(query), keys, multi), [query, keys, multi]);
+  const apply = useCallback((params: ReportParams, replace = false) => setSearch(toSearch(params), { replace }), [setSearch]);
   return { applied, apply };
 }
 

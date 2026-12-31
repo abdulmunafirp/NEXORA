@@ -63,10 +63,10 @@ export function partyControlAccount(party: PartyOption, kind: PartyControlKind, 
   }
   const accountId = kind === 'Receivable' ? party.receivableAccountId : party.payableAccountId;
   if (!accountId) {
-    return { notice: `${who} has no ${noun} control account. Set one in Customers and suppliers, or choose the account on the line yourself.` };
+    return { notice: `${who} has no ${noun} control account. Set one in Masters › Customers or Suppliers and karigars, or choose the account on the line yourself.` };
   }
   if (!accounts.some((a) => a.id === accountId && a.controlKind === kind)) {
-    return { notice: `The default ${noun} account of ${who} is inactive, does not allow postings or is no longer a ${noun} control account. Change it in Customers and suppliers, or choose the account on the line yourself.` };
+    return { notice: `The default ${noun} account of ${who} is inactive, does not allow postings or is no longer a ${noun} control account. Change it in Masters › Customers or Suppliers and karigars, or choose the account on the line yourself.` };
   }
   return { accountId };
 }

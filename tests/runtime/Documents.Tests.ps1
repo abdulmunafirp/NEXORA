@@ -207,6 +207,8 @@ Invoke-TestCase 'DM-06' 'Access: a user of another company gets 404; a user with
     Assert-Equal 404 (Invoke-DmAs $stranger GET "$($dmDocs)?ownerType=accounts.journal&ownerId=$($dm.J1.id)").Code 'other company list'
     Assert-Equal 404 (Get-DmDownload $stranger $dm.D1).Code 'other company download'
     Assert-Equal 403 (Invoke-DmAs $dm.NoView GET "$($dmDocs)?ownerType=accounts.journal&ownerId=$($dm.J1.id)").Code 'no view list'
+    # C5 (Y15): owner checks are routed by owner-type prefix; a prefix no service owns answers 404 as an unknown owner type did.
+    Assert-Equal 404 (Invoke-DmAs $dm.Clerk GET "$($dmDocs)?ownerType=unknown.journal&ownerId=$($dm.J1.id)").Code 'unknown owner-type prefix'
     Assert-Equal 403 (Get-DmDownload $dm.NoView $dm.D1).Code 'no view download'
     Assert-Equal 200 (Get-DmDownload $dm.Viewer $dm.D1).Code 'viewer download'
     Assert-Equal 403 (Send-DmUpload $dm.Viewer $dm.J1.id 'v.pdf' $dmPdf).Code 'viewer cannot attach'

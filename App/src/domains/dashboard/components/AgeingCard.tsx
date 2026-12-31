@@ -5,7 +5,8 @@ import { ApexChart } from './ApexChart';
 import { Link } from 'react-router';
 import { formatAmount } from '@/domains/accounts/models/amountFormat';
 import { toSearch } from '@/domains/reports/models/reportParams';
-import { brandColors } from '@/shared/theme/theme';
+import { CHART_PALETTES, brandColors } from '@/shared/theme/theme';
+import { useTheme } from '@/shared/theme/themeContext';
 import { overdueOf, type AgeingSummary, type DashboardFilter } from '../models/dashboardModels';
 import { ChartCard } from './ChartCard';
 import { baseChartOptions, compactAmount, ordinalColors, SERIES, SURFACE } from './chartTheme';
@@ -27,12 +28,12 @@ function ageingUrl(ageing: AgeingSummary, filter: DashboardFilter): string {
 const bucketLabel = (v: number) => (v === 0 ? '' : compactAmount(v));
 
 /** One horizontal bar per bucket, youngest at the top, coloured light→dark with age; each bar is named on its axis. */
-function bucketOptions(ageing: AgeingSummary): ApexOptions {
+function bucketOptions(ageing: AgeingSummary, ramp: readonly string[]): ApexOptions {
   const base = baseChartOptions();
   const largest = Math.max(...ageing.buckets, 0);
   return {
     ...base,
-    colors: ordinalColors(ageing.bucketLabels.length),
+    colors: ordinalColors(ageing.bucketLabels.length, ramp),
     legend: { show: false },
     plotOptions: { bar: { horizontal: true, distributed: true, barHeight: '68%', borderRadius: 4, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
     stroke: { width: 2, colors: [SURFACE] },
@@ -46,8 +47,9 @@ function bucketOptions(ageing: AgeingSummary): ApexOptions {
 }
 
 function BucketChart({ ageing }: { readonly ageing: AgeingSummary }) {
+  const { ordinal } = CHART_PALETTES[useTheme().choice];
   const height = Math.max(180, ageing.bucketLabels.length * 34 + 40);
-  return <div role="img" aria-label={`${TITLES[ageing.ledger]} by ageing bucket`}><ApexChart type="bar" height={height} series={[{ name: 'Open', data: [...ageing.buckets] }]} options={bucketOptions(ageing)} /></div>;
+  return <div role="img" aria-label={`${TITLES[ageing.ledger]} by ageing bucket`}><ApexChart type="bar" height={height} series={[{ name: 'Open', data: [...ageing.buckets] }]} options={bucketOptions(ageing, ordinal)} /></div>;
 }
 
 function BucketTable({ ageing }: { readonly ageing: AgeingSummary }) {

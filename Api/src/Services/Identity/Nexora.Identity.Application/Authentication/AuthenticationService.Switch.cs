@@ -45,7 +45,7 @@ public sealed partial class AuthenticationService
         var previous = session.ActiveOrganizationId;
         session.ActivateOrganization(organizationId);
         var (value, hash) = RefreshTokenValues.Create();
-        var successor = RefreshToken.Issue(session.Id, hash, now, session.Extend(now, _settings.SessionIdleLifetime));
+        var successor = RefreshToken.Issue(session.Id, hash, now, session.Extend(now, IdleLifetimeOf(session)));
         token.ConsumeFor(successor, now);
         store.Add(successor);
         await AuditAsync(

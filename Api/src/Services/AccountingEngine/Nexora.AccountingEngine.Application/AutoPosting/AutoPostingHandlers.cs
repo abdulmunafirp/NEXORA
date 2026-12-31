@@ -117,3 +117,119 @@ public static class PurchaseInvoicePostedHandler
     public static Task Handle(PurchaseInvoicePostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
         consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
 }
+
+public static class StockAdjustmentPostedHandler
+{
+    public static Task Handle(StockAdjustmentPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+public static class MetalLossPostedHandler
+{
+    public static Task Handle(MetalLossPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Supplier bills (SupplierBills.md §1.10): the Gross credit to the supplier's payable becomes an Invoice open item.</summary>
+public static class PurchaseBillAccountingPostedHandler
+{
+    public static Task Handle(PurchaseBillAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+/// <summary>Supplier payments (SupplierPayments.md §1.4–§1.5): the allocations by document ref are applied exactly in the posting transaction.</summary>
+public static class SupplierPaymentAccountingPostedHandler
+{
+    public static Task Handle(SupplierPaymentAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Purchase returns (SupplierBills.md §2.4): the party debit becomes a CreditNote settling the bill as far as it is still open.</summary>
+public static class PurchaseReturnAccountingPostedHandler
+{
+    public static Task Handle(PurchaseReturnAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Karigar metal issues and returns (KarigarJobWork.md §1.3, <c>JOBWORK_METAL_ISSUED</c>): fixed accounts, one line per item category.</summary>
+public static class JobWorkMetalAccountingPostedHandler
+{
+    public static Task Handle(JobWorkMetalAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Job-work receipts (KarigarJobWork.md §1.4, <c>JOBWORK_METAL_RECEIVED</c>): pieces at cost against consumed karigar metal, owed metal and accrued charges.</summary>
+public static class JobWorkReceiptAccountingPostedHandler
+{
+    public static Task Handle(JobWorkReceiptAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Fine-gold settlements (KarigarJobWork.md §2.2, <c>METAL_SETTLEMENT_POSTED</c>): metal payable relieved against the inventory given and the gain or loss.</summary>
+public static class MetalSettlementAccountingPostedHandler
+{
+    public static Task Handle(MetalSettlementAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Old-gold receipts (OldGoldExchange.md §4.1, <c>OLD_GOLD_RECEIVED</c>, C14a): the old gold received against the payment or the customer metal payable.</summary>
+public static class OldGoldReceivedAccountingPostedHandler
+{
+    public static Task Handle(OldGoldReceivedAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Old-gold balance returns (OldGoldExchange.md §4.3, <c>OLD_GOLD_BALANCE_RETURNED</c>, C14b): the payable released against the payment or the gold issued.</summary>
+public static class OldGoldBalanceReturnedAccountingPostedHandler
+{
+    public static Task Handle(OldGoldBalanceReturnedAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Sales order cancellations (SalesOrders.md §4.2, <c>SALES_ORDER_CANCELLED</c>): refund and forfeit settle the advance receipts exactly.</summary>
+public static class SalesOrderCancellationAccountingPostedHandler
+{
+    public static Task Handle(SalesOrderCancellationAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Sales tax invoices (SalesInvoices.md §4.1, <c>SALES_TAX_INVOICE_POSTED</c>): revenue, taxes and the tenders, settled in the same journal.</summary>
+public static class SalesTaxInvoiceAccountingPostedHandler
+{
+    public static Task Handle(SalesTaxInvoiceAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Customer receipts (SalesReturnsAndReceipts.md §2.4, <c>CUSTOMER_RECEIPT_RECEIVED</c>): money received settles the named invoices exactly.</summary>
+public static class CustomerReceiptAccountingPostedHandler
+{
+    public static Task Handle(CustomerReceiptAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Customer refunds (SalesReturnsAndReceipts.md §3, <c>CUSTOMER_REFUND_PAID</c>): money paid back settles the named credit items exactly.</summary>
+public static class CustomerRefundAccountingPostedHandler
+{
+    public static Task Handle(CustomerRefundAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Sales returns (SalesReturnsAndReceipts.md §5.4, <c>SALES_RETURN_POSTED</c>): the credit note, its refunds settled in the journal, the rest to the invoice.</summary>
+public static class SalesReturnAccountingPostedHandler
+{
+    public static Task Handle(SalesReturnAccountingPostedV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Cost-of-sales reversal (SalesReturnsAndReceipts.md §5.4, <c>STOCK_RETURNED_FROM_SALE</c>): published by Inventory when it took a return's pieces back.</summary>
+public static class StockReturnedFromSaleHandler
+{
+    public static Task Handle(StockReturnedFromSaleV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}
+
+/// <summary>Cost of sales (SalesInvoices.md §4.2, <c>STOCK_ISSUED_FOR_SALE</c>): published by Inventory when it issued an invoice's pieces.</summary>
+public static class StockIssuedForSaleHandler
+{
+    public static Task Handle(StockIssuedForSaleV1 message, AccountingEventConsumer consumer, CancellationToken cancellationToken) =>
+        consumer.ConsumeAsync(AccountingEventPayload.From(message), cancellationToken);
+}

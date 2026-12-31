@@ -7,6 +7,7 @@ import { safeReturnUrl } from '../navigation/returnUrl';
 
 interface ForcedChangeState {
   readonly username?: string;
+  readonly rememberMe?: boolean;
   readonly returnUrl?: string;
 }
 
@@ -19,7 +20,7 @@ export default function ChangePasswordPage() {
   const state = (useLocation().state ?? {}) as ForcedChangeState;
   const [form] = Form.useForm<ChangePasswordValues>();
   const username = state.username ?? '';
-  const { submit, submitting, failure } = useChangePassword(username, () => void navigate(safeReturnUrl(state.returnUrl), { replace: true }));
+  const { submit, submitting, failure } = useChangePassword({ username, rememberMe: state.rememberMe === true }, () => void navigate(safeReturnUrl(state.returnUrl), { replace: true }));
   if (!username) {
     return <Navigate to="/login" replace />;
   }

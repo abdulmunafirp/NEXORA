@@ -1,7 +1,7 @@
 import type { ApexOptions } from 'apexcharts';
 import dayjs from 'dayjs';
 import { formatAmount } from '@/domains/accounts/models/amountFormat';
-import { brandColors, chartColors } from '@/shared/theme/theme';
+import { FONT_FAMILY, brandColors, chartColors } from '@/shared/theme/theme';
 import type { DashboardGranularity } from '../models/dashboardModels';
 
 /** Series colours in their fixed slot order (never cycled, never by rank). */
@@ -9,8 +9,6 @@ export const SERIES = { first: chartColors.series[0], second: chartColors.series
 
 /** The card surface: the 2px gap between adjacent bars and the ring around line markers. */
 export const SURFACE = brandColors.surface;
-
-const FONT = "'Roboto Variable', Roboto, ui-sans-serif, system-ui, sans-serif";
 
 /** Axis label of a chart point: "12 Nov" (day), "w/c 10 Nov" (week, the Monday), the period name otherwise. */
 export function pointLabel(granularity: DashboardGranularity, label: string): string {
@@ -38,10 +36,9 @@ function mix(a: string, b: string, t: number): string {
  * Light→dark colours for `count` ordered marks (ageing buckets, youngest first). Up to six use the validated ramp; more
  * are blended between its steps – every bar is named on its axis, so colour is never the only cue.
  */
-export function ordinalColors(count: number): string[] {
-  const ramp: readonly string[] = chartColors.ordinal;
+export function ordinalColors(count: number, ramp: readonly string[]): string[] {
   const last = ramp.length - 1;
-  const step = (i: number) => ramp[Math.min(Math.max(i, 0), last)] ?? chartColors.ordinal[0];
+  const step = (i: number) => ramp[Math.min(Math.max(i, 0), last)] ?? '';
   if (count <= 1) return [step(2)];
   return Array.from({ length: count }, (_, i) => {
     const position = (i * last) / (count - 1);
@@ -53,7 +50,7 @@ export function ordinalColors(count: number): string[] {
 /** Options every dashboard chart shares: no toolbar or zoom, brand font, recessive grid and axes, amount tooltips. */
 export function baseChartOptions(): ApexOptions {
   return {
-    chart: { fontFamily: FONT, toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: true, speed: 350 }, parentHeightOffset: 0 },
+    chart: { fontFamily: FONT_FAMILY, toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: true, speed: 350 }, parentHeightOffset: 0 },
     grid: { borderColor: chartColors.grid, strokeDashArray: 4, padding: { left: 8, right: 8 } },
     dataLabels: { enabled: false },
     legend: { position: 'top', horizontalAlign: 'left', fontSize: '12px', labels: { colors: brandColors.textSecondary }, markers: { size: 6, shape: 'circle' }, itemMargin: { horizontal: 10 } },

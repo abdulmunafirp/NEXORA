@@ -47,24 +47,31 @@ public sealed record EventDefinitionDto(
 
 public sealed record MappingRuleDto(
     Guid Id, string EventCode, string Component, string Side, string AccountSource, Guid? LedgerAccountId, string? AccountCode, string? AccountName,
-    string? AccountRole, Guid? BranchId, string? BranchCode, string? PartyCategory, string? PaymentMethod, int Specificity, bool Active, uint RowVersion);
+    string? AccountRole, Guid? BranchId, string? BranchCode, string? PartyCategory, string? PaymentMethod, int Specificity, bool Active, uint RowVersion, string? ItemCategory = null);
 
 /// <summary>A rule in a create or edit request.</summary>
 public sealed record MappingRuleInput(
-    string EventCode, string Component, string Side, string AccountSource, Guid? LedgerAccountId, string? AccountRole, Guid? BranchId, string? PartyCategory, string? PaymentMethod)
+    string EventCode, string Component, string Side, string AccountSource, Guid? LedgerAccountId, string? AccountRole, Guid? BranchId, string? PartyCategory, string? PaymentMethod,
+    string? ItemCategory = null)
 {
-    public MappingRuleDetails ToDetails() => new(EventCode, Component, Side, AccountSource, LedgerAccountId, AccountRole, BranchId, PartyCategory, PaymentMethod);
+    public MappingRuleDetails ToDetails() => new(EventCode, Component, Side, AccountSource, LedgerAccountId, AccountRole, BranchId, PartyCategory, PaymentMethod, ItemCategory);
 }
 
 /// <summary>Event dimensions of a resolution (null = not given).</summary>
 public sealed record EventDimensions(Guid? BranchId, string? PartyCategory, string? PaymentMethod);
 
-/// <summary>A resolved line: a component amount on one side, to a fixed account (with its facts) or a role.</summary>
-public sealed record ResolvedLine(string Component, string Side, decimal Amount, string AccountSource, Guid? LedgerAccountId, string? AccountRole, Guid RuleId,
-    string? AccountCode, string? AccountName, bool AccountActive, bool AccountPostingAllowed, string? ControlKind);
+/// <summary>
+/// One amount of an event: a component, optionally for an item category (W2). An event may carry several amounts of the same
+/// component with different categories; amounts of the same component and category are added up.
+/// </summary>
+public sealed record EventAmountLine(string Component, decimal Amount, string? ItemCategory = null);
 
-/// <summary>A component side without a matching active rule.</summary>
-public sealed record UnresolvedSide(string Component, string Side);
+/// <summary>A resolved line: a component amount (of an item category, if given) on one side, to a fixed account (with its facts) or a role.</summary>
+public sealed record ResolvedLine(string Component, string Side, decimal Amount, string AccountSource, Guid? LedgerAccountId, string? AccountRole, Guid RuleId,
+    string? AccountCode, string? AccountName, bool AccountActive, bool AccountPostingAllowed, string? ControlKind, string? ItemCategory = null);
+
+/// <summary>A component side (of an item category, if given) without a matching active rule.</summary>
+public sealed record UnresolvedSide(string Component, string Side, string? ItemCategory = null);
 
 /// <summary>The outcome of a resolution; <c>Problem</c> is a reason code (mapping.missing / unbalanced / event_unknown) or null.</summary>
 public sealed record ResolutionResult(bool EventKnown, int Version, IReadOnlyList<ResolvedLine> Lines, IReadOnlyList<UnresolvedSide> Unresolved, string? Problem, string? Message);
@@ -80,10 +87,17 @@ public sealed record UpdateEventMapping(Guid Id, MappingRuleInput Rule, uint Row
 public sealed record SetEventMappingStatus(Guid Id, bool Active, uint RowVersion);
 
 /// <summary>gRPC <c>MappingResolver.Resolve</c> (the caller is a service client or a user of the organisation).</summary>
-public sealed record ResolveMapping(Guid OrganizationId, string EventCode, int EventVersion, IReadOnlyDictionary<string, decimal> Components, EventDimensions Dimensions);
+public sealed record ResolveMapping(Guid OrganizationId, string EventCode, int EventVersion, IReadOnlyList<EventAmountLine> Amounts, EventDimensions Dimensions);
 
-/// <summary>Simulation of a sample payload in the caller's company; nothing is written.</summary>
-public sealed record SimulateEvent(string EventCode, IReadOnlyDictionary<string, decimal>? Components, Guid? BranchId, string? PartyCategory, string? PaymentMethod);
+/// <summary>A sample amount of a simulation with its item category.</summary>
+public sealed record SimulateLine(string Component, decimal Amount, string? ItemCategory);
+
+/// <summary>
+/// Simulation of a sample payload in the caller's company; nothing is written. <c>Components</c> are amounts without a category;
+/// <c>Lines</c> add amounts with an item category.
+/// </summary>
+public sealed record SimulateEvent(string EventCode, IReadOnlyDictionary<string, decimal>? Components, Guid? BranchId, string? PartyCategory, string? PaymentMethod,
+    IReadOnlyList<SimulateLine>? Lines = null);
 
 public sealed class MappingRuleInputValidator : AbstractValidator<MappingRuleInput>
 {
@@ -97,6 +111,7 @@ public sealed class MappingRuleInputValidator : AbstractValidator<MappingRuleInp
         RuleFor(r => r.AccountRole).NotEmpty().When(r => r.AccountSource == AccountSources.Role).WithErrorCode(MappingErrors.RoleInvalid).WithMessage("Choose the account role.");
         RuleFor(r => r.PartyCategory).MaximumLength(AccountingEventMapping.DimensionMaxLength);
         RuleFor(r => r.PaymentMethod).MaximumLength(AccountingEventMapping.DimensionMaxLength);
+        RuleFor(r => r.ItemCategory).MaximumLength(AccountingEventMapping.DimensionMaxLength);
     }
 }
 
@@ -112,5 +127,14 @@ public sealed class UpdateEventMappingValidator : AbstractValidator<UpdateEventM
 
 public sealed class SimulateEventValidator : AbstractValidator<SimulateEvent>
 {
-    public SimulateEventValidator() => RuleFor(c => c.EventCode).NotEmpty().MaximumLength(AccountingEventDefinition.CodeMaxLength);
+    public SimulateEventValidator()
+    {
+        RuleFor(c => c.EventCode).NotEmpty().MaximumLength(AccountingEventDefinition.CodeMaxLength);
+        RuleFor(c => c.Lines).Must(l => l is null || l.Count <= 100).WithMessage("Give at most 100 sample lines.");
+        RuleForEach(c => c.Lines).ChildRules(line =>
+        {
+            line.RuleFor(l => l.Component).NotEmpty().MaximumLength(40);
+            line.RuleFor(l => l.ItemCategory).MaximumLength(AccountingEventMapping.DimensionMaxLength);
+        });
+    }
 }

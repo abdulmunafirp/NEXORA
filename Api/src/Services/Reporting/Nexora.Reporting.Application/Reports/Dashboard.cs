@@ -11,7 +11,8 @@ namespace Nexora.Reporting.Application.Reports;
 /// computed and is listed in <see cref="DashboardDto.HiddenWidgets"/>.
 /// </summary>
 public sealed record GetDashboard(
-    DateOnly? From, DateOnly? To, IReadOnlyList<Guid>? UnitIds, bool Statements, bool Registers, bool Receivables, bool Payables);
+    DateOnly? From, DateOnly? To, IReadOnlyList<Guid>? UnitIds, bool Statements, bool Registers, bool Receivables, bool Payables, bool Sales = false, bool Stock = false,
+    bool Purchases = false, bool CostView = false);
 
 public sealed record CashAccountDto(Guid Id, string Code, string Name, string Kind, decimal Balance, decimal Change);
 
@@ -37,7 +38,10 @@ public sealed record RecentPostingDto(
 
 public sealed record DashboardDto(
     DateOnly From, DateOnly To, string Granularity, CashPositionDto? Cash, AgeingSummaryDto? Receivables, AgeingSummaryDto? Payables, ProfitTrendDto? ProfitTrend,
-    CashFlowTrendDto? CashFlowTrend, IReadOnlyList<RecentPostingDto>? RecentPostings, IReadOnlyList<string> HiddenWidgets, ReportMeta Meta);
+    CashFlowTrendDto? CashFlowTrend, IReadOnlyList<RecentPostingDto>? RecentPostings, IReadOnlyList<string> HiddenWidgets, ReportMeta Meta,
+    SalesWidgetDto? Sales = null, BoardRatesWidgetDto? BoardRates = null, OverdueOrdersWidgetDto? OverdueOrders = null,
+    IReadOnlyList<StockByKaratDto>? StockByKarat = null, IReadOnlyList<MetalWithKarigarsDto>? MetalWithKarigars = null, bool OperationalDataPending = false,
+    bool CostHidden = false);
 
 /// <summary>Widget names of <see cref="DashboardDto.HiddenWidgets"/>.</summary>
 public static class DashboardWidgets
@@ -48,6 +52,13 @@ public static class DashboardWidgets
     public const string ProfitTrend = "profitTrend";
     public const string CashFlowTrend = "cashFlowTrend";
     public const string RecentPostings = "recentPostings";
+
+    /// <summary>C12b operational widgets (OperationalReports.md §3).</summary>
+    public const string Sales = "sales";
+    public const string BoardRates = "boardRates";
+    public const string OverdueOrders = "overdueOrders";
+    public const string StockByKarat = "stockByKarat";
+    public const string MetalWithKarigars = "metalWithKarigars";
 }
 
 public static class DashboardErrors
@@ -85,8 +96,12 @@ public static class DashboardErrors
 /// <summary>Shared services of the dashboard.</summary>
 /// <remarks>Public on purpose: Wolverine's generated handler code cannot reference internal types.</remarks>
 public sealed class DashboardWorkspace(
-    ReportGate gate, IReportReader reports, ISubledgerReader subledger, IAgeingSettings ageing, IOptions<DashboardOptions> options, TimeProvider time)
+    ReportGate gate, IReportReader reports, ISubledgerReader subledger, IAgeingSettings ageing, IOptions<DashboardOptions> options, TimeProvider time,
+    IOperationalReportReader operational)
 {
+    /// <summary>C12b: the operational report SQL (the five operational widgets).</summary>
+    public IOperationalReportReader Operational => operational;
+
     public ReportGate Gate => gate;
 
     public IReportReader Reports => reports;
@@ -146,8 +161,10 @@ public static class GetDashboardHandler
         AddHidden(hidden, query.Payables, DashboardWidgets.Payables);
         AddHidden(hidden, query.Registers, DashboardWidgets.RecentPostings);
 
+        var operations = await DashboardOperations.BuildAsync(ws, report, query, points, from, to, hidden, cancellationToken);
         var meta = await ws.Gate.MetaAsync(report, pending, cancellationToken);
-        return new DashboardDto(from, to, granularity, cash, receivables, payables, profit, cashFlow, recent, hidden, meta);
+        return new DashboardDto(from, to, granularity, cash, receivables, payables, profit, cashFlow, recent, hidden, meta, operations.Sales, operations.BoardRates,
+            operations.OverdueOrders, operations.StockByKarat, operations.MetalWithKarigars, operations.Pending, !query.CostView);
     }
 
     private static void AddHidden(List<string> hidden, bool visible, string widget)

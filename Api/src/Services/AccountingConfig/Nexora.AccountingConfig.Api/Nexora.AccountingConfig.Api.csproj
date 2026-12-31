@@ -8,6 +8,8 @@
     <None Update="Templates\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Accounting event catalogue (data, AccountingEventMapping.md 1.1): loaded at start-up from Events:DefinitionFiles. -->
     <None Update="Events\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- GST state / union territory codes (data, TaxConfiguration.md 1.1): seeded at start-up from Tax:RegionFiles. -->
+    <None Update="Tax\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Nexora.AccountingConfig.Infrastructure\Nexora.AccountingConfig.Infrastructure.csproj" />

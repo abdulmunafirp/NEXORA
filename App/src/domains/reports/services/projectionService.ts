@@ -14,6 +14,8 @@ export interface ReconciliationRunDetail {
 export const projectionService = {
   status: (signal?: AbortSignal) => requestData<ProjectionStatus>(`${BASE}/status`, withSignal(signal)),
   rebuild: (reason: string) => requestData<RunRequested>(`${BASE}/rebuild`, { method: 'POST', body: { reason } }),
+  /** C12a: re-reads every operational record from Sales and Purchasing and removes rows they no longer have (audited). */
+  operationalRebuild: (reason: string) => requestData<RunRequested>(`${BASE}/operational-rebuild`, { method: 'POST', body: { reason } }),
   reconcile: () => requestData<RunRequested>(`${BASE}/reconcile`, { method: 'POST', body: {} }),
   rebuildRuns: (pageNumber: number, pageSize: number, signal?: AbortSignal) =>
     requestData<PagedResult<RebuildRun>>(`${BASE}/rebuild-runs?pageNumber=${pageNumber}&pageSize=${pageSize}`, withSignal(signal)),

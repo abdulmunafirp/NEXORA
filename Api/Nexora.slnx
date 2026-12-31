@@ -71,6 +71,30 @@
     <Project Path="src/Services/Document/Nexora.Document.Domain/Nexora.Document.Domain.csproj" />
     <Project Path="src/Services/Document/Nexora.Document.Infrastructure/Nexora.Document.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Inventory/">
+    <Project Path="src/Services/Inventory/Nexora.Inventory.Api/Nexora.Inventory.Api.csproj" />
+    <Project Path="src/Services/Inventory/Nexora.Inventory.Application/Nexora.Inventory.Application.csproj" />
+    <Project Path="src/Services/Inventory/Nexora.Inventory.Domain/Nexora.Inventory.Domain.csproj" />
+    <Project Path="src/Services/Inventory/Nexora.Inventory.Infrastructure/Nexora.Inventory.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Purchasing/">
+    <Project Path="src/Services/Purchasing/Nexora.Purchasing.Api/Nexora.Purchasing.Api.csproj" />
+    <Project Path="src/Services/Purchasing/Nexora.Purchasing.Application/Nexora.Purchasing.Application.csproj" />
+    <Project Path="src/Services/Purchasing/Nexora.Purchasing.Domain/Nexora.Purchasing.Domain.csproj" />
+    <Project Path="src/Services/Purchasing/Nexora.Purchasing.Infrastructure/Nexora.Purchasing.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Sales/">
+    <Project Path="src/Services/Sales/Nexora.Sales.Api/Nexora.Sales.Api.csproj" />
+    <Project Path="src/Services/Sales/Nexora.Sales.Application/Nexora.Sales.Application.csproj" />
+    <Project Path="src/Services/Sales/Nexora.Sales.Domain/Nexora.Sales.Domain.csproj" />
+    <Project Path="src/Services/Sales/Nexora.Sales.Infrastructure/Nexora.Sales.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Party/">
+    <Project Path="src/Services/Party/Nexora.Party.Api/Nexora.Party.Api.csproj" />
+    <Project Path="src/Services/Party/Nexora.Party.Application/Nexora.Party.Application.csproj" />
+    <Project Path="src/Services/Party/Nexora.Party.Domain/Nexora.Party.Domain.csproj" />
+    <Project Path="src/Services/Party/Nexora.Party.Infrastructure/Nexora.Party.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Sample/">
     <Project Path="src/Services/Sample/Nexora.Sample.Api/Nexora.Sample.Api.csproj" />
     <Project Path="src/Services/Sample/Nexora.Sample.Application/Nexora.Sample.Application.csproj" />

@@ -60,6 +60,84 @@ if (args.Length > 0 && args[0] == "directory")
     return;
 }
 
+if (args.Length > 0 && args[0] == "parties")
+{
+    await PartyLookupProbe.Run(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "party-switch")
+{
+    await PartySwitchProbe.Run(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "tax")
+{
+    await TaxServiceProbe.Run(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "rates")
+{
+    await InventoryProbe.Rates(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "rate-lock")
+{
+    await InventoryProbe.RateLock(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "stock")
+{
+    await InventoryProbe.Stock(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "stock-return")
+{
+    await InventoryProbe.StockReturn(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "categories")
+{
+    await InventoryProbe.Categories(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "purchasing")
+{
+    await PurchasingProbe.Owner(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "purchasing-lookups")
+{
+    await PurchasingProbe.Lookups(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "payables")
+{
+    await PayablesProbe.Run(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "recon")
+{
+    await ReconciliationProbe.Run(args[1..]);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "opfeed")
+{
+    await ReportingFeedProbe.Run(args[1..]);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "periods")
 {
     await PeriodServiceProbe.Run(args[1..]);

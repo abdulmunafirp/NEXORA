@@ -43,16 +43,18 @@ interface PartyFieldProps {
   /** Text while nothing is chosen; a required party (statement) cannot be cleared. */
   readonly placeholder?: string;
   readonly required?: boolean;
+  /** Query name of the party (default `partyId`; the sales register uses `customerId`). */
+  readonly name?: string;
 }
 
 /** Customer / supplier (`partyId`) with a server search: an optional filter, or the required party of a statement. */
-export function PartyField({ report, params, onChange, chosenLabel, label = 'Party', placeholder = 'All parties', required = false }: PartyFieldProps) {
-  const chosen = single(params, 'partyId');
+export function PartyField({ report, params, onChange, chosenLabel, label = 'Party', placeholder = 'All parties', required = false, name = 'partyId' }: PartyFieldProps) {
+  const chosen = single(params, name);
   const { options, loading, setSearch } = usePartyOptions(report, chosen ? [chosen] : [], () => chosenLabel);
   return (
     <Field label={label}>
       <Select showSearch allowClear={!required} filterOption={false} className="min-w-56" options={options} value={chosen ?? null} placeholder={placeholder} aria-label={label}
-        loading={loading} onSearch={setSearch} onChange={(v: string | undefined) => onChange(withParam(params, 'partyId', v))} />
+        loading={loading} onSearch={setSearch} onChange={(v: string | undefined) => onChange(withParam(params, name, v))} />
     </Field>
   );
 }

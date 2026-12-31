@@ -36,6 +36,99 @@ service LedgerFeed {
   // Phase 3 C5 (additive, E-C5-1): allocations of a company in id order (created and reversed), after after_id, at most
   // limit rows – the Reporting rebuild and reconciliation of the allocation history.
   rpc GetAllocations (GetFeedPageRequest) returns (GetAllocationsReply);
+
+  // Phase 4 C11b (additive, E-C11-3): the processed accounting events of the given source modules (Sales, Purchasing,
+  // Inventory) whose document date is in [from, to], in source event id order after after_id, at most limit rows. When
+  // source_event_ids is not empty the window and paging are ignored and exactly those events of the company are returned
+  // (at most 5000 ids). The first page (after_id empty, no ids) also lists duplicate automatic journals of the modules.
+  rpc GetSourceEvents (GetSourceEventsRequest) returns (GetSourceEventsReply);
+
+  // Phase 4 C11b (additive, E-C11-3): current balances (every posted GL row, every date) of the given accounts.
+  rpc GetAccountBalances (GetAccountBalancesRequest) returns (GetAccountBalancesReply);
+
+  // Phase 4 C11b (additive, E-C11-3): open items against the party lines of every account with party lines (GET
+  // open-items/verify, exit X5) – balance of party lines, Σ signed open amount and the balance of lines without a party.
+  rpc VerifyOpenItems (VerifyOpenItemsRequest) returns (VerifyOpenItemsReply);
+}
+
+message GetSourceEventsRequest {
+  string organization_id = 1;
+  repeated string source_modules = 2;
+  string from = 3;
+  string to = 4;
+  string after_id = 5;
+  int32 limit = 6;
+  repeated string source_event_ids = 7;
+}
+
+message ProcessedSourceEvent {
+  string source_event_id = 1;
+  string event_code = 2;
+  string source_module = 3;
+  string source_document_type = 4;
+  string source_document_id = 5;
+  string document_date = 6;
+  // Posted or Exception.
+  string outcome = 7;
+  string journal_id = 8;
+  string journal_number = 9;
+  // The posting exception of the event (Open, Reprocessed or Discarded) with its reason; empty when none.
+  string exception_status = 10;
+  string exception_reason = 11;
+  string exception_id = 12;
+  // The journal has been reversed (a reversed journal without a known document is no longer a difference).
+  bool journal_reversed = 13;
+}
+
+message DuplicateJournal {
+  string source_module = 1;
+  string source_document_type = 2;
+  string source_document_id = 3;
+  string event_code = 4;
+  // The posted, not reversed automatic journals of the document and event code.
+  repeated string journal_ids = 5;
+  repeated string journal_numbers = 6;
+}
+
+message GetSourceEventsReply {
+  repeated ProcessedSourceEvent events = 1;
+  string last_id = 2;
+  bool has_more = 3;
+  repeated DuplicateJournal duplicates = 4;
+}
+
+message GetAccountBalancesRequest {
+  string organization_id = 1;
+  repeated string ledger_account_ids = 2;
+}
+
+message AccountBalance {
+  string ledger_account_id = 1;
+  string debit_total = 2;
+  string credit_total = 3;
+}
+
+message GetAccountBalancesReply {
+  // One row per requested account of the company (zero totals when it has no posted row).
+  repeated AccountBalance balances = 1;
+}
+
+message VerifyOpenItemsRequest {
+  string organization_id = 1;
+}
+
+message OpenItemVerification {
+  string ledger_account_id = 1;
+  // Σ (Dr − Cr) of the account's party lines.
+  string party_lines_balance = 2;
+  // Σ open amount of the account's open items (Dr positive, Cr negative; reversed items excluded).
+  string open_items_balance = 3;
+  // Σ (Dr − Cr) of the account's lines without a party.
+  string unassigned_balance = 4;
+}
+
+message VerifyOpenItemsReply {
+  repeated OpenItemVerification accounts = 1;
 }
 
 message GetEntriesByIdsRequest {

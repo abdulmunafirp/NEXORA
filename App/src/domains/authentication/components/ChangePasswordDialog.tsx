@@ -14,7 +14,7 @@ interface ChangePasswordDialogProps {
 export function VoluntaryChangePassword({ onDone }: { readonly onDone: () => void }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<ChangePasswordValues>();
-  const { submit, submitting, failure } = useChangePassword(undefined, () => {
+  const { submit, submitting, failure } = useChangePassword({}, () => {
     void message.success('Your password was changed. Other sessions were signed out.');
     onDone();
   });

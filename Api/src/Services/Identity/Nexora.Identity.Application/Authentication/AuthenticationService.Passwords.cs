@@ -46,7 +46,7 @@ public sealed partial class AuthenticationService
 
         await StoreNewPasswordAsync(user, credential, input.NewPassword, cancellationToken);
         return caller is null
-            ? await CompleteForcedChangeAsync(user, name, cancellationToken)
+            ? await CompleteForcedChangeAsync(user, name, input.RememberMe, cancellationToken)
             : await CompleteVoluntaryChangeAsync(user, caller.SessionId, cancellationToken);
     }
 
@@ -143,10 +143,10 @@ public sealed partial class AuthenticationService
         }
     }
 
-    private async Task<AuthOutcome> CompleteForcedChangeAsync(IdentityUser user, string name, CancellationToken cancellationToken)
+    private async Task<AuthOutcome> CompleteForcedChangeAsync(IdentityUser user, string name, bool rememberMe, CancellationToken cancellationToken)
     {
         await AuditAsync(AuthAuditActions.PasswordChanged, AuditOutcomes.Succeeded, $"User '{user.Username}' changed the temporary password.", user.Id, user.LoginOrganization(), new Dictionary<string, object?> { ["forced"] = true }, cancellationToken);
-        return await CompleteSignInAsync(user, name, cancellationToken);
+        return await CompleteSignInAsync(user, name, rememberMe, cancellationToken);
     }
 
     private async Task<AuthOutcome> CompleteVoluntaryChangeAsync(IdentityUser user, Guid currentSessionId, CancellationToken cancellationToken)
@@ -179,7 +179,7 @@ public sealed partial class AuthenticationService
         }
 
         var (value, hash) = RefreshTokenValues.Create();
-        var refresh = RefreshToken.Issue(current.Id, hash, now, current.Extend(now, _settings.SessionIdleLifetime));
+        var refresh = RefreshToken.Issue(current.Id, hash, now, current.Extend(now, IdleLifetimeOf(current)));
         store.Add(refresh);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var access = tokens.Issue(user, current, now);

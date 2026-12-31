@@ -7,7 +7,8 @@ function target(rule: { accountSource: string; accountCode: string | null; accou
 }
 
 function conditions(rule: MappingRule): string {
-  const parts = [rule.branchCode && `branch ${rule.branchCode}`, rule.partyCategory && `category ${rule.partyCategory}`, rule.paymentMethod && `payment ${rule.paymentMethod}`].filter(Boolean);
+  const parts = [rule.itemCategory && `item category ${rule.itemCategory}`, rule.branchCode && `branch ${rule.branchCode}`, rule.partyCategory && `category ${rule.partyCategory}`,
+    rule.paymentMethod && `payment ${rule.paymentMethod}`].filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : 'Any (company-wide)';
 }
 
@@ -23,7 +24,7 @@ export const MAPPING_RULE_COLUMNS = [
 
 /** Lines of a simulation. */
 export const RESOLVED_LINE_COLUMNS = [
-  { key: 'component', title: 'Component', width: 150, render: (_: unknown, l: ResolvedLine) => l.component },
+  { key: 'component', title: 'Component', width: 150, render: (_: unknown, l: ResolvedLine) => (l.itemCategory ? `${l.component} · ${l.itemCategory}` : l.component) },
   { key: 'target', title: 'Account', render: (_: unknown, l: ResolvedLine) => target(l) },
   { key: 'debit', title: 'Debit', width: 130, align: 'right' as const, render: (_: unknown, l: ResolvedLine) => (l.side === 'Dr' ? formatAmount(l.amount) : '') },
   { key: 'credit', title: 'Credit', width: 130, align: 'right' as const, render: (_: unknown, l: ResolvedLine) => (l.side === 'Cr' ? formatAmount(l.amount) : '') },

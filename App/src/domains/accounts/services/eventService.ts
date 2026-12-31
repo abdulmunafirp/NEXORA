@@ -1,5 +1,7 @@
 import { requestData } from '@/shared/api/httpClient';
-import type { EventDefinition, MappingAccountOption, MappingRule, MappingRuleRequest, ResolutionResult, SimulateRequest } from '../models/eventModels';
+import type {
+  ApplyMappingSetResult, EventDefinition, MappingAccountOption, MappingRule, MappingRuleRequest, MappingSetPlan, MappingSets, ResolutionResult, SimulateRequest,
+} from '../models/eventModels';
 
 const EVENTS = '/api/v1/accounts/events';
 const withSignal = (signal?: AbortSignal) => (signal ? { signal } : {});
@@ -16,4 +18,12 @@ export const eventService = {
     requestData<MappingRule>(`${EVENTS}/mappings/${id(rule.id)}/${action}`, { method: 'POST', body: { rowVersion: rule.rowVersion } }),
   /** What a sample payload would post; nothing is written. */
   simulate: (request: SimulateRequest) => requestData<ResolutionResult>(`${EVENTS}/simulate`, { method: 'POST', body: request }),
+  /** Seeded mapping sets, the company's chart standard and the sets applied so far. */
+  mappingSets: (signal?: AbortSignal) => requestData<MappingSets>(`${EVENTS}/mapping-sets`, withSignal(signal)),
+  /** What applying the set would create, use, add, keep or refuse; nothing is written. */
+  previewMappingSet: (code: string, version: number, signal?: AbortSignal) =>
+    requestData<MappingSetPlan>(`${EVENTS}/mapping-sets/${id(code)}/preview?version=${version}`, withSignal(signal)),
+  /** Applies the set in one step (accounts and company-wide rules); refused as a whole on any conflict. */
+  applyMappingSet: (code: string, version: number) =>
+    requestData<ApplyMappingSetResult>(`${EVENTS}/mapping-sets/${id(code)}/apply`, { method: 'POST', body: { version } }),
 };

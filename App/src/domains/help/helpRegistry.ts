@@ -7,20 +7,28 @@ import { openingBalancesHelp } from './content/openingBalancesHelp';
 import { eventMappingsHelp } from './content/eventMappingsHelp';
 import { postingExceptionsHelp } from './content/postingExceptionsHelp';
 import { reportingStatusHelp } from './content/reportingStatusHelp';
+import { operationalReconciliationHelp } from './content/operationalReconciliationHelp';
+import { gstSummaryHelp, orderBookHelp, purchaseRegisterHelp, salesRegisterHelp } from './content/operationalReportsHelp';
+import { boardRateHistoryHelp, karigarMetalReportHelp, stockLedgerHelp, stockSummaryHelp } from './content/stockReportsHelp';
 import { chartOfAccountsHelp } from './content/chartOfAccountsHelp';
 import { financialPeriodsHelp } from './content/financialPeriodsHelp';
 import { accountLedgerHelp, reportGeneralLedgerHelp } from './content/ledgerReportsHelp';
+import { boardRatesHelp, categoriesHelp, designsHelp, locationsHelp, metalsHelp } from './content/inventoryHelp';
 import { journalsHelp } from './content/journalsHelp';
 import { menuConfigurationHelp } from './content/menuConfigurationHelp';
 import { emailLogHelp, notificationTemplatesHelp } from './content/notificationsHelp';
 import { organizationsHelp } from './content/organizationsHelp';
-import { partiesHelp } from './content/partiesHelp';
+import { customersHelp, partyMigrationHelp, suppliersHelp } from './content/partyMasterHelp';
+import { jobWorkHelp, karigarMetalHelp, purchaseReturnsHelp, supplierBillsHelp, supplierPaymentsHelp } from './content/purchasingHelp';
 import { journalRegisterHelp, transactionSummaryHelp, voucherRegisterHelp } from './content/registerReportsHelp';
 import { rolesHelp } from './content/rolesHelp';
+import { salesInvoicesHelp, salesOrdersHelp, salesOldGoldHelp, salesReceiptsHelp, salesReturnsHelp } from './content/salesHelp';
 import { settingsHelp } from './content/settingsHelp';
+import { adjustmentsHelp, countsHelp, meltingHelp, receiptsHelp, stockHelp, taggingsHelp, transfersHelp } from './content/stockHelp';
 import { statementLayoutsHelp } from './content/statementLayoutsHelp';
 import { balanceSheetHelp, cashFlowHelp, profitAndLossHelp, reportTrialBalanceHelp } from './content/statementReportsHelp';
 import { customerStatementHelp, payableAgeingHelp, receivableAgeingHelp, supplierStatementHelp } from './content/subledgerReportsHelp';
+import { taxCodesHelp, taxRegistrationsHelp } from './content/taxConfigurationHelp';
 import { usersHelp } from './content/usersHelp';
 import { vouchersHelp } from './content/vouchersHelp';
 import type { ScreenHelp } from './models/helpModels';
@@ -40,13 +48,39 @@ const SCREEN_HELP: Readonly<Record<string, ScreenHelp>> = {
   '/administration/menu': menuConfigurationHelp,
   '/administration/notification-templates': notificationTemplatesHelp,
   '/administration/email-log': emailLogHelp,
+  '/administration/party-migration': partyMigrationHelp,
+  '/masters/customers': customersHelp,
+  '/masters/suppliers': suppliersHelp,
+  '/inventory/board-rates': boardRatesHelp,
+  '/inventory/metals': metalsHelp,
+  '/inventory/categories': categoriesHelp,
+  '/inventory/designs': designsHelp,
+  '/inventory/locations': locationsHelp,
+  '/inventory/stock': stockHelp,
+  '/inventory/receipts': receiptsHelp,
+  '/inventory/taggings': taggingsHelp,
+  '/inventory/transfers': transfersHelp,
+  '/inventory/adjustments': adjustmentsHelp,
+  '/inventory/melting': meltingHelp,
+  '/inventory/counts': countsHelp,
+  '/purchasing/bills': supplierBillsHelp,
+  '/purchasing/payments': supplierPaymentsHelp,
+  '/purchasing/returns': purchaseReturnsHelp,
+  '/purchasing/job-work': jobWorkHelp,
+  '/purchasing/karigar-metal': karigarMetalHelp,
+  '/sales/orders': salesOrdersHelp,
+  '/sales/invoices': salesInvoicesHelp,
+  '/sales/receipts': salesReceiptsHelp,
+  '/sales/returns': salesReturnsHelp,
+  '/sales/old-gold': salesOldGoldHelp,
   '/accounts/chart': chartOfAccountsHelp,
   '/accounts/periods': financialPeriodsHelp,
   '/accounts/journals': journalsHelp,
   '/accounts/vouchers': vouchersHelp,
-  '/accounts/parties': partiesHelp,
   '/accounts/bank-accounts': bankAccountsHelp,
   '/accounts/bank-reconciliation': bankReconciliationHelp,
+  '/accounts/tax-codes': taxCodesHelp,
+  '/accounts/tax-registrations': taxRegistrationsHelp,
   '/accounts/opening-balances': openingBalancesHelp,
   '/accounts/event-mappings': eventMappingsHelp,
   '/accounts/posting-exceptions': postingExceptionsHelp,
@@ -67,6 +101,15 @@ const SCREEN_HELP: Readonly<Record<string, ScreenHelp>> = {
   '/reports/supplier-statement': supplierStatementHelp,
   '/reports/layouts': statementLayoutsHelp,
   '/reports/projections': reportingStatusHelp,
+  '/reports/operational-reconciliation': operationalReconciliationHelp,
+  '/reports/sales-register': salesRegisterHelp,
+  '/reports/purchase-register': purchaseRegisterHelp,
+  '/reports/gst-summary': gstSummaryHelp,
+  '/reports/order-book': orderBookHelp,
+  '/reports/stock-summary': stockSummaryHelp,
+  '/reports/stock-ledger': stockLedgerHelp,
+  '/reports/karigar-metal': karigarMetalReportHelp,
+  '/reports/board-rate-history': boardRateHistoryHelp,
 };
 
 /** Help of the menu screen at `path`, or null for any other page. */

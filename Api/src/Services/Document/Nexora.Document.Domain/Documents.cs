@@ -65,6 +65,9 @@ public sealed class StoredDocument
     /// <summary>Opaque key in the file store – never returned by the API.</summary>
     public string StorageKey { get; private set; } = string.Empty;
 
+    /// <summary>Key of the thumbnail in the file store (images of image owners, made once the file is clean) – never returned by the API.</summary>
+    public string? ThumbnailKey { get; private set; }
+
     public string ScanStatus { get; private set; } = ScanStatuses.Pending;
 
     public int ScanAttempts { get; private set; }
@@ -89,6 +92,8 @@ public sealed class StoredDocument
         ScanStatus = ScanStatuses.Clean;
         ScannedAt = now;
     }
+
+    public void SetThumbnail(string key) => ThumbnailKey = key;
 
     public void MarkInfected(DateTimeOffset now)
     {

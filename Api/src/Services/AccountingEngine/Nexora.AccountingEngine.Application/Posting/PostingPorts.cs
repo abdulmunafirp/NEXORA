@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
 using Nexora.AccountingEngine.Domain.Ledger;
 
 namespace Nexora.AccountingEngine.Application.Posting;
@@ -88,24 +86,12 @@ public sealed record GlEntryDto(int LineNo, string JournalNumber, Guid LedgerAcc
 /// JV / RV, <c>{FY}</c> = year code, <c>{YYYY}</c> / <c>{MM}</c> = journal date, <c>{BRANCH}</c> = header branch code,
 /// <c>{SEQ:n}</c> = the sequence value zero-padded to n digits.
 /// </summary>
-public static partial class AccountingNumber
+/// <remarks>Rendered by the shared <see cref="Nexora.BuildingBlocks.Application.Numbering.DocumentNumber"/> (Phase4_C4_Task_Plan.md
+/// W6); the output of every existing format is unchanged. The Engine knows only the year code, so <c>{FY:yy-yy}</c> falls back to
+/// the journal date's year.</remarks>
+public static class AccountingNumber
 {
     public static string Format(string format, string journalType, string yearCode, DateOnly date, string branchCode, long sequence) =>
-        TokenPattern().Replace(format, m => m.Groups[1].Value switch
-        {
-            "TYPE" => NumberFormats.TypeToken(journalType),
-            "FY" => yearCode,
-            "YYYY" => date.Year.ToString("0000", CultureInfo.InvariantCulture),
-            "MM" => date.Month.ToString("00", CultureInfo.InvariantCulture),
-            "BRANCH" => branchCode,
-            var token when SequencePattern().Match(token) is { Success: true } seq =>
-                sequence.ToString(CultureInfo.InvariantCulture).PadLeft(int.Parse(seq.Groups[1].Value, CultureInfo.InvariantCulture), '0'),
-            _ => m.Value,
-        });
-
-    [GeneratedRegex(@"\{([A-Z]+(?::\d+)?)\}")]
-    private static partial Regex TokenPattern();
-
-    [GeneratedRegex(@"^SEQ:(\d+)$")]
-    private static partial Regex SequencePattern();
+        Nexora.BuildingBlocks.Application.Numbering.DocumentNumber.Format(format,
+            new Nexora.BuildingBlocks.Application.Numbering.DocumentNumberContext(NumberFormats.TypeToken(journalType), yearCode, null, null, date, branchCode, sequence));
 }

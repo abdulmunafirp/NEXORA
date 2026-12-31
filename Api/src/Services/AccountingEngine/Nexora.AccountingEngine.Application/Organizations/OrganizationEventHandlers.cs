@@ -1,4 +1,6 @@
+using Nexora.AccountingEngine.Application.Parties;
 using Nexora.AccountingEngine.Domain.Organizations;
+using Nexora.AccountingEngine.Domain.Parties;
 using Nexora.BuildingBlocks.Application.Abstractions;
 using Nexora.Contracts.IntegrationEvents.Organizations;
 
@@ -9,7 +11,8 @@ namespace Nexora.AccountingEngine.Application.Organizations;
 /// Idempotent (processed events); an event older than the row's last change is ignored. Updates and status changes of a
 /// unit the projection does not know are skipped: the unit is read on demand at its first request.
 /// </summary>
-public sealed class OrganizationCreatedHandler(IAccountingOrganizationRepository repository, IProcessedEventStore processedEvents, IUnitOfWork unitOfWork)
+public sealed class OrganizationCreatedHandler(
+    IAccountingOrganizationRepository repository, IPartyMasterStore partyMaster, IProcessedEventStore processedEvents, IUnitOfWork unitOfWork, TimeProvider time)
 {
     public const string ConsumerName = "engine.organization-created";
 
@@ -29,6 +32,13 @@ public sealed class OrganizationCreatedHandler(IAccountingOrganizationRepository
         else
         {
             repository.Add(AccountingOrganization.From(snapshot, created.OccurredAt));
+
+            // Phase 4 C1 (E-C1-1): a company created after the Party service went live never had Phase 2B parties, so the
+            // Party service owns its party master from the start.
+            if (created.IsFinancialEntity && await partyMaster.GetAsync(created.UnitId, cancellationToken) is null)
+            {
+                partyMaster.Add(PartyMasterMode.Switched(created.UnitId, time.GetUtcNow()));
+            }
         }
 
         processedEvents.MarkProcessed(created.EventId, ConsumerName);

@@ -37,11 +37,15 @@ public sealed record ReportFormClassificationDto(string Code, string Name, strin
 /// The parameter lists. <see cref="DefaultPeriodId"/> is the period of today (else the latest period before today);
 /// <see cref="CompanyWide"/> is false for a branch-limited caller (the branch list is then the scope's units only);
 /// <see cref="PartyCategories"/> are the distinct customer / supplier categories of the company (ageing filter, C6b).
+/// <see cref="OperationalStatus"/> is set for the operational reports only (OP-R7): their lists are complete once it is <c>Live</c> or
+/// <c>Rebuilding</c>.
 /// </summary>
 public sealed record ReportFormDto(
     ReportFormCompanyDto Company, bool CompanyWide, IReadOnlyList<ReportFormBranchDto> Branches, IReadOnlyList<ReportFormYearDto> Years,
     IReadOnlyList<ReportFormPeriodDto> Periods, Guid? DefaultPeriodId, IReadOnlyList<ReportFormAccountDto> Accounts, IReadOnlyList<ReportFormGroupDto> Groups,
-    int MaxGroupDepth, IReadOnlyList<ReportFormClassificationDto> Classifications, IReadOnlyList<string> PartyCategories);
+    int MaxGroupDepth, IReadOnlyList<ReportFormClassificationDto> Classifications, IReadOnlyList<string> PartyCategories,
+    IReadOnlyList<ReportFormCategoryDto>? Categories = null, InventoryReferenceSet? Inventory = null, IReadOnlyList<ReportFormPartyDto>? Karigars = null,
+    string? OperationalStatus = null);
 
 public sealed record ReportFormPartyDto(Guid Id, string PartyType, string Code, string Name, bool Active);
 
@@ -73,6 +77,15 @@ public static class ReportFormLimits
 
     /// <summary>C11: the management dashboard's filter bar (financial years, periods, the caller's branches).</summary>
     public const string Dashboard = "dashboard";
+
+    /// <summary>C12b: the karigar metal report (its form also lists the karigars with metal entries).</summary>
+    public const string KarigarMetal = "karigar-metal";
+
+    /// <summary>C12b: screens whose form carries the Inventory reference lists.</summary>
+    public static IReadOnlyList<string> Stock { get; } = ["stock-summary", "stock-ledger", "board-rate-history", KarigarMetal];
+
+    /// <summary>C12: the screen shows an operational report (its data comes from the lazy operational load, OP-R7).</summary>
+    public static bool IsOperational(string report) => ReportFamilies.Of(report) is "sales" or "purchases" or "gst" or "stock";
 }
 
 public static class ReportFormPermissions
@@ -94,6 +107,7 @@ public static class ReportFormPermissions
         {
             "receivables" => ["Customer", "Both"],
             "payables" => ["Supplier", "Both"],
+            "sales" => ["Customer", "Both"],
             _ => null,
         };
 
@@ -110,7 +124,7 @@ public static class GetReportFormHandler
 {
     public static async Task<ReportFormDto> Handle(
         GetReportForm query, ReportingCompanyGuard guard, IDataScope dataScope, IPermissionGuard permissions, IReportFormReader forms, IReportReader reader,
-        IReportingStore store, TimeProvider time, CancellationToken cancellationToken)
+        IReportingStore store, IOperationalReportReader operational, IUnitOfWork unitOfWork, TimeProvider time, CancellationToken cancellationToken)
     {
         var permission = ReportFormPermissions.ViewPermission(query.Report) ?? throw new NotFoundException("Report", query.Report);
         await permissions.EnsureAsync(permission, cancellationToken);
@@ -119,6 +133,14 @@ public static class GetReportFormHandler
         var scope = ReportScope.Resolve(dataScope, company.OrganizationId, null); // 403 when the company is not in the caller's scope
         var units = await forms.UnitsAsync(company.OrganizationId, cancellationToken);
         var branches = scope.CompanyWide ? units : units.Where(u => scope.UnitIds.Contains(u.Id)).ToList();
+
+        // OP-R7: opening the screen starts the lazy load. The metal, location and category lists come from it, so a screen that needs one of
+        // them (board-rate history: the metal) could otherwise never send the report request that starts the load.
+        var isOperational = ReportFormLimits.IsOperational(query.Report);
+        if (isOperational && company.RequestOperationalLoad())
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken); // the run worker starts the load
+        }
 
         var periods = await forms.PeriodsAsync(company.OrganizationId, cancellationToken);
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
@@ -129,6 +151,16 @@ public static class GetReportFormHandler
         var classifications = await store.ListClassificationsAsync(cancellationToken);
         var controlKinds = await forms.ControlKindsAsync(company.OrganizationId, cancellationToken);
         var categories = await forms.PartyCategoriesAsync(company.OrganizationId, cancellationToken);
+        // C12a: item categories of the projected document lines for the operational reports' category filter.
+        var itemCategories = ReportFamilies.Of(query.Report) is "sales" or "purchases" or "gst" ? await operational.CategoriesAsync(company.OrganizationId, cancellationToken) : null;
+        // C12b: Inventory reference (locations of the caller's branches, metals, purities, categories) and the karigars with metal entries.
+        var inventory = ReportFormLimits.Stock.Contains(query.Report) ? await operational.InventoryReferenceAsync(company.OrganizationId, cancellationToken) : null;
+        if (inventory is not null && !scope.CompanyWide)
+        {
+            inventory = inventory with { Locations = [.. inventory.Locations.Where(l => scope.UnitIds.Contains(l.UnitId))] };
+        }
+
+        var karigars = query.Report == ReportFormLimits.KarigarMetal ? await operational.KarigarPartiesAsync(company.OrganizationId, cancellationToken) : null;
         return new ReportFormDto(
             new ReportFormCompanyDto(organization.Id, organization.Code, organization.Name, organization.BaseCurrencyCode, company.Status),
             scope.CompanyWide,
@@ -142,7 +174,11 @@ public static class GetReportFormHandler
             [.. groups.OrderBy(g => g.Code, StringComparer.Ordinal).Select(g => new ReportFormGroupDto(g.Id, g.Code, g.Name, g.AccountTypeCode, ReportFormPermissions.ParentOf(g.Path, g.Id), g.Depth, g.Active))],
             groups.Count == 0 ? 0 : groups.Max(g => g.Depth),
             [.. classifications.OrderBy(c => c.SortOrder).ThenBy(c => c.Code, StringComparer.Ordinal).Select(c => new ReportFormClassificationDto(c.Code, c.Name, c.AccountTypeCode, c.Statement, c.SortOrder))],
-            categories);
+            categories,
+            itemCategories,
+            inventory,
+            karigars,
+            isOperational ? company.OperationalStatus : null);
     }
 }
 

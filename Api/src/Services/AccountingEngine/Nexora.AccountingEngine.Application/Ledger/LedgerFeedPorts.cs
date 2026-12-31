@@ -113,6 +113,64 @@ public interface ILedgerFeedReader
 
     /// <summary>Phase 3 C5 (E-C5-1): allocations of the company in id order.</summary>
     Task<IReadOnlyList<FeedAllocationRow>> GetAllocationsAsync(Guid organizationId, Guid? afterId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Phase 4 C11b (E-C11-3): processed accounting events of the source modules with a document date in the window, in source
+    /// event id order (the operational reconciliation's check D), with the journal number and the event's posting exception.
+    /// </summary>
+    Task<IReadOnlyList<FeedSourceEventRow>> GetSourceEventsAsync(Guid organizationId, IReadOnlyCollection<string> modules, DateOnly from, DateOnly to, Guid? afterId, int limit,
+        CancellationToken cancellationToken);
+
+    /// <summary>Phase 4 C11b: exactly the given processed events of the company (ids of other companies or unknown ids are left out).</summary>
+    Task<IReadOnlyList<FeedSourceEventRow>> GetSourceEventsByIdsAsync(Guid organizationId, IReadOnlyCollection<Guid> sourceEventIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Phase 4 C11b: posted, not reversed automatic journals of the source modules that share module, document type, document id
+    /// and event code with another one, for documents dated in the window.
+    /// </summary>
+    Task<IReadOnlyList<FeedDuplicateJournalRow>> GetDuplicateJournalsAsync(Guid organizationId, IReadOnlyCollection<string> modules, DateOnly from, DateOnly to,
+        CancellationToken cancellationToken);
+
+    /// <summary>Phase 4 C11b: Σ debit and credit of every posted GL row of the given accounts (all dates); accounts without rows are left out.</summary>
+    Task<IReadOnlyList<FeedAccountBalanceRow>> GetAccountBalancesAsync(Guid organizationId, IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken);
+}
+
+/// <summary>Phase 4 C11b (E-C11-3): a processed accounting event with its journal and posting exception (gRPC <c>LedgerFeed.GetSourceEvents</c>).</summary>
+/// <remarks>Property names match the SQL column aliases of the reader.</remarks>
+public sealed class FeedSourceEventRow
+{
+    public Guid SourceEventId { get; init; }
+    public string EventCode { get; init; } = string.Empty;
+    public string SourceModule { get; init; } = string.Empty;
+    public string SourceDocumentType { get; init; } = string.Empty;
+    public string SourceDocumentId { get; init; } = string.Empty;
+    public DateOnly DocumentDate { get; init; }
+    public string Outcome { get; init; } = string.Empty;
+    public Guid? JournalId { get; init; }
+    public string? JournalNumber { get; init; }
+    public bool JournalReversed { get; init; }
+    public Guid? ExceptionId { get; init; }
+    public string? ExceptionStatus { get; init; }
+    public string? ExceptionReason { get; init; }
+}
+
+/// <summary>Phase 4 C11b: one posted automatic journal of a document and event code that has more than one.</summary>
+public sealed class FeedDuplicateJournalRow
+{
+    public string SourceModule { get; init; } = string.Empty;
+    public string SourceDocumentType { get; init; } = string.Empty;
+    public string SourceDocumentId { get; init; } = string.Empty;
+    public string EventCode { get; init; } = string.Empty;
+    public Guid JournalId { get; init; }
+    public string JournalNumber { get; init; } = string.Empty;
+}
+
+/// <summary>Phase 4 C11b: current totals of one account (gRPC <c>LedgerFeed.GetAccountBalances</c>).</summary>
+public sealed class FeedAccountBalanceRow
+{
+    public Guid LedgerAccountId { get; init; }
+    public decimal DebitTotal { get; init; }
+    public decimal CreditTotal { get; init; }
 }
 
 /// <summary>Ledger head of a company (gRPC <c>LedgerFeed.GetHead</c>).</summary>

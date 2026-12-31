@@ -5,7 +5,7 @@
 .DESCRIPTION
     Reads the generated credentials from %LOCALAPPDATA%\Nexora\local-dev\credentials.json and the JWT key manifest
     from %LOCALAPPDATA%\Nexora\local-dev\keys\keys.json, and sets:
-      Sample, Audit, User Administration, Identity, Configuration, Accounting Configuration, Accounting Engine, Workflow, Reporting, Notification, Document : ConnectionStrings (Database / DatabaseOwner /
+      Sample, Audit, User Administration, Identity, Configuration, Accounting Configuration, Accounting Engine, Workflow, Reporting, Notification, Document, Party, Inventory, Purchasing, Sales : ConnectionStrings (Database / DatabaseOwner /
                        RabbitMq / Redis; Redis holds the shared permission cache in every service and the settings cache)
       Identity       : Jwt:ActiveKeyId + Jwt:SigningKeys:<kid>:PrivateKeyPath (private key path only, never the key)
                        Bootstrap:AdminInitialPassword (temporary password of the bootstrap administrator, generated
@@ -38,6 +38,10 @@ $workflowProject  = Join-Path $NexoraApiRoot 'src\Services\Workflow\Nexora.Workf
 $reportingProject = Join-Path $NexoraApiRoot 'src\Services\Reporting\Nexora.Reporting.Api'
 $notificationProject = Join-Path $NexoraApiRoot 'src\Services\Notification\Nexora.Notification.Api'
 $documentProject = Join-Path $NexoraApiRoot 'src\Services\Document\Nexora.Document.Api'
+$partyProject    = Join-Path $NexoraApiRoot 'src\Services\Party\Nexora.Party.Api'
+$inventoryProject = Join-Path $NexoraApiRoot 'src\Services\Inventory\Nexora.Inventory.Api'
+$purchasingProject = Join-Path $NexoraApiRoot 'src\Services\Purchasing\Nexora.Purchasing.Api'
+$salesProject      = Join-Path $NexoraApiRoot 'src\Services\Sales\Nexora.Sales.Api'
 
 function Set-UserSecrets([string] $Project, [hashtable] $Values) {
     # Windows PowerShell 5.1 pipes to native commands in a form 'user-secrets' cannot parse, so the JSON
@@ -135,6 +139,14 @@ $engineClientSecret = Get-NexoraCredential 'EngineServiceClientSecret' -Create
 $reportingClientSecret = Get-NexoraCredential 'ReportingServiceClientSecret' -Create
 # Phase 3 C7 (Notifications.md): the Notification service resolves recipients through User Administration with its own client.
 $notificationClientSecret = Get-NexoraCredential 'NotificationServiceClientSecret' -Create
+# Phase 4 C1 (PartyMaster.md §1.1): the Party service checks accounts, tax regions and organisations with its own client.
+$partyClientSecret = Get-NexoraCredential 'PartyServiceClientSecret' -Create
+# Phase 4 C3 (InventoryMasters.md 1.1): the Inventory service reads tax codes, parties, organisations and settings with its own client.
+$inventoryClientSecret = Get-NexoraCredential 'InventoryServiceClientSecret' -Create
+# Phase 4 C5 (SupplierBills.md 1.1): the Purchasing service reads parties, tax, periods, inventory masters and rates with its own client.
+$purchasingClientSecret = Get-NexoraCredential 'PurchasingServiceClientSecret' -Create
+# Phase 4 C8a (SalesOrders.md): the Sales service reads parties, tax, periods, inventory masters and rates and locks rates with its own client.
+$salesClientSecret = Get-NexoraCredential 'SalesServiceClientSecret' -Create
 Remove-UserSecrets $identityProject @('Jwt:SigningKeys:') | Out-Null
 Set-UserSecrets $identityProject @{
     'ConnectionStrings:Database'                                 = (Get-DbConnection 'nexora_identity')
@@ -147,6 +159,10 @@ Set-UserSecrets $identityProject @{
     'ServiceTokens:Clients:nexora-engine:Secret'                 = $engineClientSecret
     'ServiceTokens:Clients:nexora-reporting:Secret'              = $reportingClientSecret
     'ServiceTokens:Clients:nexora-notification:Secret'           = $notificationClientSecret
+    'ServiceTokens:Clients:nexora-party:Secret'                  = $partyClientSecret
+    'ServiceTokens:Clients:nexora-inventory:Secret'              = $inventoryClientSecret
+    'ServiceTokens:Clients:nexora-purchasing:Secret'             = $purchasingClientSecret
+    'ServiceTokens:Clients:nexora-sales:Secret'                  = $salesClientSecret
 }
 Write-NexoraOk "Database, RabbitMq, Redis, active key $($activeKey.keyId), bootstrap and setup-account passwords, service client secrets set"
 
@@ -223,7 +239,63 @@ Set-UserSecrets $documentProject @{
     'ConnectionStrings:Redis'    = $redisConnection
 }
 Write-NexoraOk 'Database, RabbitMq, Redis (permission and settings cache) set'
+
+# Party (Phase 4 C1, Phase4_Database_Design.md §2.1): runtime login nexora_party_app, migrations and seeders as the owner
+# through ConnectionStrings:DatabaseOwner; its service client calls Accounting Configuration, the Engine and User Administration.
+Write-NexoraStep 'Party service connection strings (runtime role + owner) and service client secret'
+$partyPassword = Get-NexoraCredential 'PartyAppPostgresPassword'
+if (-not $partyPassword) { throw 'No PartyAppPostgresPassword in credentials.json. Run setup-postgres.ps1 first.' }
+Set-UserSecrets $partyProject @{
+    'ConnectionStrings:Database'      = (Get-DbConnection $NexoraPartyDatabase $NexoraPartyAppRole $partyPassword)
+    'ConnectionStrings:DatabaseOwner' = (Get-DbConnection $NexoraPartyDatabase)
+    'ConnectionStrings:RabbitMq'      = $rabbitConnection
+    'ConnectionStrings:Redis'         = $redisConnection
+    'ServiceIdentity:ClientSecret'    = $partyClientSecret
+}
+Write-NexoraOk "Database ($NexoraPartyAppRole), DatabaseOwner, RabbitMq, Redis, service client secret set"
 Write-NexoraOk ('Database, RabbitMq, Redis (permission cache), service client secret set' + $(if ($smtpPassword) { ', SMTP password set' } else { '' }))
+
+# Inventory (Phase 4 C3, Phase4_Database_Design.md 8.9): runtime login nexora_inventory_app, migrations as the owner through
+# ConnectionStrings:DatabaseOwner; its service client calls Accounting Configuration, Party, User Administration and Configuration.
+Write-NexoraStep 'Inventory service connection strings (runtime role + owner) and service client secret'
+$inventoryPassword = Get-NexoraCredential 'InventoryAppPostgresPassword'
+if (-not $inventoryPassword) { throw 'No InventoryAppPostgresPassword in credentials.json. Run setup-postgres.ps1 first.' }
+Set-UserSecrets $inventoryProject @{
+    'ConnectionStrings:Database'      = (Get-DbConnection $NexoraInventoryDatabase $NexoraInventoryAppRole $inventoryPassword)
+    'ConnectionStrings:DatabaseOwner' = (Get-DbConnection $NexoraInventoryDatabase)
+    'ConnectionStrings:RabbitMq'      = $rabbitConnection
+    'ConnectionStrings:Redis'         = $redisConnection
+    'ServiceIdentity:ClientSecret'    = $inventoryClientSecret
+}
+Write-NexoraOk "Database ($NexoraInventoryAppRole), DatabaseOwner, RabbitMq, Redis, service client secret set"
+
+# Purchasing (Phase 4 C5, Phase4_Database_Design.md 12.6): runtime login nexora_purchasing_app, migrations as the owner through
+# ConnectionStrings:DatabaseOwner; its service client calls Party, Accounting Configuration, Inventory, User Administration and Configuration.
+Write-NexoraStep 'Purchasing service connection strings (runtime role + owner) and service client secret'
+$purchasingPassword = Get-NexoraCredential 'PurchasingAppPostgresPassword'
+if (-not $purchasingPassword) { throw 'No PurchasingAppPostgresPassword in credentials.json. Run setup-postgres.ps1 first.' }
+Set-UserSecrets $purchasingProject @{
+    'ConnectionStrings:Database'      = (Get-DbConnection $NexoraPurchasingDatabase $NexoraPurchasingAppRole $purchasingPassword)
+    'ConnectionStrings:DatabaseOwner' = (Get-DbConnection $NexoraPurchasingDatabase)
+    'ConnectionStrings:RabbitMq'      = $rabbitConnection
+    'ConnectionStrings:Redis'         = $redisConnection
+    'ServiceIdentity:ClientSecret'    = $purchasingClientSecret
+}
+Write-NexoraOk "Database ($NexoraPurchasingAppRole), DatabaseOwner, RabbitMq, Redis, service client secret set"
+
+# Sales (Phase 4 C8a, Phase4_Database_Design.md 18.8): runtime login nexora_sales_app, migrations as the owner through
+# ConnectionStrings:DatabaseOwner; its service client calls Party, Accounting Configuration, Inventory, User Administration and Configuration.
+Write-NexoraStep 'Sales service connection strings (runtime role + owner) and service client secret'
+$salesPassword = Get-NexoraCredential 'SalesAppPostgresPassword'
+if (-not $salesPassword) { throw 'No SalesAppPostgresPassword in credentials.json. Run setup-postgres.ps1 first.' }
+Set-UserSecrets $salesProject @{
+    'ConnectionStrings:Database'      = (Get-DbConnection $NexoraSalesDatabase $NexoraSalesAppRole $salesPassword)
+    'ConnectionStrings:DatabaseOwner' = (Get-DbConnection $NexoraSalesDatabase)
+    'ConnectionStrings:RabbitMq'      = $rabbitConnection
+    'ConnectionStrings:Redis'         = $redisConnection
+    'ServiceIdentity:ClientSecret'    = $salesClientSecret
+}
+Write-NexoraOk "Database ($NexoraSalesAppRole), DatabaseOwner, RabbitMq, Redis, service client secret set"
 Write-NexoraStep "Gateway port override ($NexoraGatewayPort)"
 Set-UserSecrets $gatewayProject @{ 'Kestrel:Endpoints:Http:Url' = "http://localhost:$NexoraGatewayPort" }
 Write-NexoraOk "Gateway will listen on http://localhost:$NexoraGatewayPort"
@@ -244,7 +316,9 @@ $targets = @(
     @{ Name = 'Identity'; Project = $identityProject }, @{ Name = 'Configuration'; Project = $configProject },
     @{ Name = 'Accounting Configuration'; Project = $acctCfgProject }, @{ Name = 'Accounting Engine'; Project = $engineProject },
     @{ Name = 'Workflow'; Project = $workflowProject }, @{ Name = 'Reporting'; Project = $reportingProject },
-    @{ Name = 'Notification'; Project = $notificationProject }, @{ Name = 'Document'; Project = $documentProject })
+    @{ Name = 'Notification'; Project = $notificationProject }, @{ Name = 'Document'; Project = $documentProject },
+    @{ Name = 'Party'; Project = $partyProject }, @{ Name = 'Inventory'; Project = $inventoryProject },
+    @{ Name = 'Purchasing'; Project = $purchasingProject }, @{ Name = 'Sales'; Project = $salesProject })
 foreach ($target in $targets) {
     $stale = Remove-UserSecrets $target.Project @('Authentication:SigningKeys:', 'Authentication:Schemes:Bearer:')
     Set-UserSecrets $target.Project $publicKeys

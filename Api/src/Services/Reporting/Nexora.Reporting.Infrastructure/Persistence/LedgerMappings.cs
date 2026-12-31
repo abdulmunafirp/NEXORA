@@ -118,7 +118,12 @@ internal sealed class RebuildRunConfiguration : IEntityTypeConfiguration<Rebuild
         builder.Property(r => r.LiveChecksum).HasColumnType("jsonb");
         builder.Property(r => r.RebuiltChecksum).HasColumnType("jsonb");
         builder.Property(r => r.Message).HasMaxLength(RebuildRun.MessageMaxLength);
-        builder.HasIndex(r => r.OrganizationId).IsUnique().HasFilter("status = 'Running'").HasDatabaseName("ux_rebuild_runs_running");
+        // C12a: one running ledger run and one running operational run per company (the two never block each other).
+        // Named indexes: two indexes on the same column are distinct only by name in the EF model.
+        builder.HasIndex(r => r.OrganizationId, "ux_rebuild_runs_running").HasDatabaseName("ux_rebuild_runs_running").IsUnique()
+            .HasFilter($"status = 'Running' AND kind IN ({ReportingCompanyConfiguration.List(RebuildKinds.Ledger)})");
+        builder.HasIndex(r => r.OrganizationId, "ux_rebuild_runs_operational_running").HasDatabaseName("ux_rebuild_runs_operational_running").IsUnique()
+            .HasFilter($"status = 'Running' AND kind IN ({ReportingCompanyConfiguration.List(RebuildKinds.Operational)})");
         builder.HasIndex(r => new { r.OrganizationId, r.RequestedAt });
     }
 }

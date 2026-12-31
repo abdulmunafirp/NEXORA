@@ -45,7 +45,7 @@ function New-DbUser([string] $Name, [string[]] $Permissions) {
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_DB_$($dbTag)_$Name".ToUpper(); name = "RT dashboard $dbTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $db.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -169,7 +169,7 @@ Invoke-TestCase 'DB-00' 'Set-up: company (B1 / B2, IFRS chart, current financial
     foreach ($a in @(@('Cash', '1111'), @('Bank', '1112'), @('Receivable', '1121'), @('Payable', '2111'), @('Capital', '3100'), @('Sales', '4100'), @('Rent', '6200'))) { $db[$a[0]] = Get-DbAccount $a[1] }
     $party = { param($Code, $Name, $Type) $b = [ordered]@{ code = "$Code-$dbTag"; name = $Name; partyType = $Type; creditDays = 30 }
         if ($Type -eq 'Customer') { $b.receivableAccountId = $db.Receivable } else { $b.payableAccountId = $db.Payable }
-        $r = Invoke-DbAs $db.Clerk POST "$dbAcc/parties" $b; Assert-Equal 201 $r.Code "party $Code ($($r.Body))"; $r.Json.data.id }
+        $r = New-RtParty $db.Clerk $b; Assert-Equal 201 $r.Code "party $Code ($($r.Body))"; $r.Json.data.id }
     $db.C1 = & $party 'C1' 'RT dashboard customer 1' 'Customer'
     $db.C2 = & $party 'C2' 'RT dashboard customer 2' 'Customer'
     $db.S1 = & $party 'S1' 'RT dashboard supplier' 'Supplier'
@@ -297,8 +297,9 @@ Invoke-TestCase 'DB-05' 'Permissions per widget: dashboard key + receivables onl
     $d = Get-DbDashboard $dbFrom $dbToday $db.ArOnly
     Assert-True ($null -ne $d.receivables) 'receivables shown'
     Assert-True ($null -eq $d.cash -and $null -eq $d.payables -and $null -eq $d.profitTrend -and $null -eq $d.cashFlowTrend -and $null -eq $d.recentPostings) 'other widgets null'
-    Assert-Equal 'cash,cashFlowTrend,payables,profitTrend,recentPostings' ((@($d.hiddenWidgets) | Sort-Object) -join ',') 'hidden widgets'
-    Assert-Equal 0 @((Get-DbDashboard $dbFrom $dbToday).hiddenWidgets).Count 'nothing hidden for the full user'
+    # Phase 4 C12b (OperationalReports.md s3): the operational widgets need the sales / stock / purchases report keys, which neither user holds.
+    Assert-Equal 'boardRates,cash,cashFlowTrend,metalWithKarigars,overdueOrders,payables,profitTrend,recentPostings,sales,stockByKarat' ((@($d.hiddenWidgets) | Sort-Object) -join ',') 'hidden widgets'
+    Assert-Equal 'boardRates,metalWithKarigars,overdueOrders,sales,stockByKarat' ((@((Get-DbDashboard $dbFrom $dbToday).hiddenWidgets) | Sort-Object) -join ',') 'no financial widget hidden for the full user (only the operational widgets, without their report keys)'
     $form = Invoke-DbAs $db.ArOnly GET "$dbRep/form?report=dashboard"
     Assert-True ($form.Code -eq 200 -and @($form.Json.data.years).Count -ge 1) "dashboard filter form with the dashboard key ($($form.Code))"
     Assert-Equal 403 (Invoke-DbAs $db.NoDash GET "$dbRep/form?report=dashboard").Code 'dashboard filter form without the key'

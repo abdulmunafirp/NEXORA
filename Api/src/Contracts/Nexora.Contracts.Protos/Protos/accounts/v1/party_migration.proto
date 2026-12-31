@@ -1,0 +1,127 @@
+// Accounting Engine contracts for the Party service (PartyMaster.md §1.8, Phase4_C1_Task_Plan.md §2.3, E-C1-2).
+// Versioning: breaking changes go into a new package (nexora.accounts.v2); never renumber or reuse field numbers.
+// PartyMigration: service tokens only (client nexora-party with accounts.party.migrate). PartyUsage: service tokens with
+// accounts.party.view, or user tokens of the same company.
+syntax = "proto3";
+
+package nexora.accounts.v1;
+
+option csharp_namespace = "Nexora.Contracts.Protos.Accounts.V1";
+
+service PartyMigration {
+  // Companies known to the Engine whose party master is still in the Engine (mode Engine), with their party counts.
+  rpc ListCompanies (ListMigrationCompaniesRequest) returns (ListMigrationCompaniesReply);
+
+  // One page of full Phase 2B parties of a company (tax id included – the call is audited by the caller), ordered by id.
+  rpc Export (ExportPartiesRequest) returns (ExportPartiesReply);
+
+  // Compares the caller's row hashes with the Engine's parties under a row lock; equal → the company switches to the
+  // Party service (2B write endpoints answer 410 from then on).
+  rpc Switch (SwitchPartyMasterRequest) returns (SwitchPartyMasterReply);
+}
+
+service PartyUsage {
+  // Whether journal lines or open items refer to the party (code / type lock), per side.
+  rpc Get (PartyUsageRequest) returns (PartyUsageReply);
+}
+
+message ListMigrationCompaniesRequest {
+}
+
+message MigrationCompany {
+  string organization_id = 1;
+  int32 party_count = 2;
+}
+
+message ListMigrationCompaniesReply {
+  repeated MigrationCompany companies = 1;
+}
+
+message ExportPartiesRequest {
+  string organization_id = 1;
+  // Last party id of the previous page (GUID string); empty for the first page.
+  string after_id = 2;
+  // 1-1000 (default 500).
+  int32 limit = 3;
+}
+
+message ExportAddress {
+  string address_type_code = 1;
+  string line1 = 2;
+  string line2 = 3;
+  string city = 4;
+  string region = 5;
+  string postal_code = 6;
+  string country_code = 7;
+}
+
+message ExportControlAccount {
+  // Receivable or Payable.
+  string control_kind = 1;
+  string ledger_account_id = 2;
+  bool is_default = 3;
+  int32 sort_order = 4;
+}
+
+message ExportParty {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  // Customer, Supplier or Both.
+  string party_type = 4;
+  string category = 5;
+  // Sensitive: never logged.
+  string tax_id = 6;
+  string email = 7;
+  string phone = 8;
+  int32 credit_days = 9;
+  bool active = 10;
+  repeated ExportAddress addresses = 11;
+  repeated ExportControlAccount control_accounts = 12;
+  // Created by / at of the 2B row (kept on import).
+  string created_by = 13;
+  string created_at = 14;
+}
+
+message ExportPartiesReply {
+  repeated ExportParty parties = 1;
+  bool has_more = 2;
+  string last_id = 3;
+  // Party master mode of the company: Engine or PartyService.
+  string mode = 4;
+}
+
+message PartyRowHash {
+  string party_id = 1;
+  string hash = 2;
+}
+
+message SwitchPartyMasterRequest {
+  string organization_id = 1;
+  // Company checksum (PartyMigrationChecksum.Combine).
+  string checksum = 2;
+  repeated PartyRowHash rows = 3;
+}
+
+message SwitchPartyMasterReply {
+  // Switched, AlreadySwitched or Mismatch.
+  string result = 1;
+  // Mismatch only: parties whose hash differs, that the Engine has but the caller does not, or the other way round.
+  repeated string changed_ids = 2;
+  repeated string missing_ids = 3;
+  repeated string extra_ids = 4;
+  int32 engine_count = 5;
+}
+
+message PartyUsageRequest {
+  string organization_id = 1;
+  string party_id = 2;
+}
+
+message PartyUsageReply {
+  // Journal lines or open items refer to the party.
+  bool used = 1;
+  // Open items / lines on receivable accounts (customer side) and payable accounts (supplier side).
+  bool used_as_customer = 2;
+  bool used_as_supplier = 3;
+}

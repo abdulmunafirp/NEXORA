@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Nexora.BuildingBlocks.Application.Abstractions;
 using Nexora.Contracts.IntegrationEvents;
 using Nexora.Contracts.IntegrationEvents.Accounting;
+using Nexora.Contracts.IntegrationEvents.Sales;
 
 namespace Nexora.Sample.Application.Harness;
 
@@ -30,7 +31,7 @@ public sealed class PublishAccountingEventValidator : AbstractValidator<PublishA
             .WithMessage($"Contract must be one of {string.Join(", ", AccountingEventHarness.Contracts.Keys)}.");
 }
 
-/// <summary>The four contracts the harness can publish.</summary>
+/// <summary>The accounting event contracts the harness can publish.</summary>
 public static class AccountingEventHarness
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -41,6 +42,28 @@ public static class AccountingEventHarness
         [nameof(SupplierAdvancePaidV1)] = typeof(SupplierAdvancePaidV1),
         [nameof(SalesInvoicePostedV1)] = typeof(SalesInvoicePostedV1),
         [nameof(PurchaseInvoicePostedV1)] = typeof(PurchaseInvoicePostedV1),
+        [nameof(StockAdjustmentPostedV1)] = typeof(StockAdjustmentPostedV1),
+        [nameof(MetalLossPostedV1)] = typeof(MetalLossPostedV1),
+        [nameof(PurchaseBillAccountingPostedV1)] = typeof(PurchaseBillAccountingPostedV1),
+        [nameof(SupplierPaymentAccountingPostedV1)] = typeof(SupplierPaymentAccountingPostedV1),
+        [nameof(PurchaseReturnAccountingPostedV1)] = typeof(PurchaseReturnAccountingPostedV1),
+        [nameof(JobWorkMetalAccountingPostedV1)] = typeof(JobWorkMetalAccountingPostedV1),
+        [nameof(JobWorkReceiptAccountingPostedV1)] = typeof(JobWorkReceiptAccountingPostedV1),
+        [nameof(MetalSettlementAccountingPostedV1)] = typeof(MetalSettlementAccountingPostedV1),
+        [nameof(SalesOrderCancellationAccountingPostedV1)] = typeof(SalesOrderCancellationAccountingPostedV1),
+        [nameof(SalesTaxInvoiceAccountingPostedV1)] = typeof(SalesTaxInvoiceAccountingPostedV1),
+        [nameof(StockIssuedForSaleV1)] = typeof(StockIssuedForSaleV1),
+        [nameof(CustomerReceiptAccountingPostedV1)] = typeof(CustomerReceiptAccountingPostedV1),
+        [nameof(SalesReturnAccountingPostedV1)] = typeof(SalesReturnAccountingPostedV1),
+        [nameof(StockReturnedFromSaleV1)] = typeof(StockReturnedFromSaleV1),
+        [nameof(CustomerRefundAccountingPostedV1)] = typeof(CustomerRefundAccountingPostedV1),
+        // C9a (SI-08): Sales -> Inventory stock issue of a posted invoice, redelivered to show the consumer is idempotent by invoice.
+        [nameof(SalesTaxInvoicePostedV1)] = typeof(SalesTaxInvoicePostedV1),
+        [nameof(SalesReturnPostedV1)] = typeof(SalesReturnPostedV1),
+        // C14a (OG-07): Sales -> Inventory old-gold stock receipt, sent for another branch's location to draw Inventory's refusal.
+        [nameof(OldGoldReceivedV1)] = typeof(OldGoldReceivedV1),
+        // C14b (OG-18): Sales -> Inventory customer-metal issue of a gold return, sent for another branch to draw Inventory's refusal.
+        [nameof(OldGoldReturnIssuedV1)] = typeof(OldGoldReturnIssuedV1),
     };
 }
 
@@ -68,6 +91,25 @@ public static class PublishAccountingEventHandler
         SupplierAdvancePaidV1 m => publisher.PublishAsync(m),
         SalesInvoicePostedV1 m => publisher.PublishAsync(m),
         PurchaseInvoicePostedV1 m => publisher.PublishAsync(m),
+        StockAdjustmentPostedV1 m => publisher.PublishAsync(m),
+        MetalLossPostedV1 m => publisher.PublishAsync(m),
+        PurchaseBillAccountingPostedV1 m => publisher.PublishAsync(m),
+        SupplierPaymentAccountingPostedV1 m => publisher.PublishAsync(m),
+        PurchaseReturnAccountingPostedV1 m => publisher.PublishAsync(m),
+        JobWorkMetalAccountingPostedV1 m => publisher.PublishAsync(m),
+        JobWorkReceiptAccountingPostedV1 m => publisher.PublishAsync(m),
+        MetalSettlementAccountingPostedV1 m => publisher.PublishAsync(m),
+        SalesOrderCancellationAccountingPostedV1 m => publisher.PublishAsync(m),
+        SalesTaxInvoiceAccountingPostedV1 m => publisher.PublishAsync(m),
+        StockIssuedForSaleV1 m => publisher.PublishAsync(m),
+        CustomerReceiptAccountingPostedV1 m => publisher.PublishAsync(m),
+        SalesReturnAccountingPostedV1 m => publisher.PublishAsync(m),
+        StockReturnedFromSaleV1 m => publisher.PublishAsync(m),
+        CustomerRefundAccountingPostedV1 m => publisher.PublishAsync(m),
+        SalesTaxInvoicePostedV1 m => publisher.PublishAsync(m),
+        SalesReturnPostedV1 m => publisher.PublishAsync(m),
+        OldGoldReceivedV1 m => publisher.PublishAsync(m),
+        OldGoldReturnIssuedV1 m => publisher.PublishAsync(m),
         _ => throw new ValidationException("Unknown contract."),
     };
 }

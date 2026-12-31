@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Nexora.BuildingBlocks.Application.Exceptions;
+using Nexora.Reporting.Application.Operational;
 using Nexora.Reporting.Application.Companies;
 using Nexora.Reporting.Domain.Companies;
 using Nexora.Reporting.Domain.Runs;
@@ -16,8 +17,12 @@ namespace Nexora.Reporting.Infrastructure.Projections;
 /// start-up, runs left <c>Running</c> by a stopped service are failed and their shadow rows deleted (C2 plan §3.2). A run is
 /// claimed with a conditional update, so it is executed exactly once.
 /// </summary>
-public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOptions<ReportingOptions> options, TimeProvider time, ILogger<ProjectionRunWorker> logger) : BackgroundService
+public sealed partial class ProjectionRunWorker(
+    IServiceScopeFactory scopes, IOptions<ReportingOptions> options, IOptions<OperationalReconciliationOptions> operational,
+    IOptions<OperationalProjectionOptions> projections, TimeProvider time, ILogger<ProjectionRunWorker> logger)
+    : BackgroundService
 {
+    private readonly Dictionary<Guid, DateTimeOffset> _resyncRetry = [];
     private DateTimeOffset _nextRetention = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -45,7 +50,10 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
         {
             await using var scope = scopes.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-            var rebuilds = await context.RebuildRuns.AsNoTracking().Where(r => r.Status == RunStatuses.Running && r.ClaimedAt != null).Select(r => r.Id).ToListAsync(cancellationToken);
+            var rebuilds = await context.RebuildRuns.AsNoTracking().Where(r => r.Status == RunStatuses.Running && r.ClaimedAt != null && RebuildKinds.Ledger.Contains(r.Kind))
+                .Select(r => r.Id).ToListAsync(cancellationToken);
+            var operationalLoads = await context.RebuildRuns.AsNoTracking().Where(r => r.Status == RunStatuses.Running && r.ClaimedAt != null && RebuildKinds.Operational.Contains(r.Kind))
+                .Select(r => r.Id).ToListAsync(cancellationToken);
             var reconciliations = await context.ReconciliationRuns.AsNoTracking().Where(r => r.Status == ReconciliationOutcomes.Running).Select(r => r.Id).ToListAsync(cancellationToken);
             foreach (var id in rebuilds)
             {
@@ -58,6 +66,22 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
             {
                 await using var runScope = scopes.CreateAsyncScope();
                 await runScope.ServiceProvider.GetRequiredService<ReconciliationRunner>().FailAsync(id, "The Reporting service restarted during the run.", cancellationToken);
+            }
+
+            // C12a: operational load / rebuild runs left Running: nothing was swept; a rebuild returns to Live, a load is retried.
+            foreach (var id in operationalLoads)
+            {
+                await using var runScope = scopes.CreateAsyncScope();
+                await runScope.ServiceProvider.GetRequiredService<OperationalLoader>().FailAsync(id, "The Reporting service restarted during the run; nothing was removed.", cancellationToken);
+                LogRecovered(logger, id);
+            }
+
+            // C11b: operational runs left Running are failed the same way (no differences, no drift claimed).
+            var operationalRuns = await context.OperationalRuns.AsNoTracking().Where(r => r.Outcome == ReconciliationOutcomes.Running && r.ClaimedAt != null).Select(r => r.Id).ToListAsync(cancellationToken);
+            foreach (var id in operationalRuns)
+            {
+                await using var runScope = scopes.CreateAsyncScope();
+                await runScope.ServiceProvider.GetRequiredService<OperationalReconciliationRunner>().FailAsync(id, "The Reporting service restarted during the run.", cancellationToken);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -90,10 +114,20 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
             {
                 await ReconcileAsync(context, id, cancellationToken);
             }
+
+            var operationalRuns = await context.OperationalRuns.AsNoTracking()
+                .Where(r => r.Outcome == ReconciliationOutcomes.Running && r.ClaimedAt == null)
+                .OrderBy(r => r.StartedAt).Select(r => r.Id).ToListAsync(cancellationToken);
+            foreach (var id in operationalRuns)
+            {
+                await ReconcileOperationalAsync(context, id, cancellationToken);
+            }
         }
 
+        await OperationalRunsAsync(cancellationToken);
         await UpgradeOneAsync(cancellationToken);
         await ScheduleReconciliationsAsync(cancellationToken);
+        await ScheduleOperationalAsync(cancellationToken);
         if (time.GetUtcNow() >= _nextRetention)
         {
             await DeleteOldRunsAsync(cancellationToken);
@@ -137,6 +171,84 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
             }
 
             await ReconcileAsync(context, run.Id, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// C12a (OperationalReports.md OP-R7, §1.5): requested operational rebuilds are claimed and executed; companies whose operational data
+    /// is <c>Loading</c> get a load run (unless one runs or a failed one is younger than <c>LoadRetrySeconds</c>); live companies with an
+    /// operational re-read request are re-read (an owner outage leaves the request pending until the retry time).
+    /// </summary>
+    private async Task OperationalRunsAsync(CancellationToken cancellationToken)
+    {
+        List<Guid> rebuilds, loads, resyncs;
+        var now = time.GetUtcNow();
+        var retryAfter = now.AddSeconds(-projections.Value.LoadRetrySeconds);
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
+            rebuilds = await context.RebuildRuns.AsNoTracking()
+                .Where(r => r.Status == RunStatuses.Running && r.ClaimedAt == null && r.Kind == RebuildKinds.OperationalRebuild)
+                .OrderBy(r => r.RequestedAt).Select(r => r.Id).ToListAsync(cancellationToken);
+            loads = await context.Companies.AsNoTracking()
+                .Where(c => c.OperationalStatus == CompanyStatuses.Loading
+                            && !context.RebuildRuns.Any(r => r.OrganizationId == c.OrganizationId && RebuildKinds.Operational.Contains(r.Kind)
+                                                             && (r.Status == RunStatuses.Running || (r.Status == RunStatuses.Failed && r.CompletedAt > retryAfter))))
+                .Select(c => c.OrganizationId).ToListAsync(cancellationToken);
+            resyncs = await context.Companies.AsNoTracking()
+                .Where(c => c.OperationalStatus == CompanyStatuses.Live && c.OperationalResyncRequested != null
+                            && !context.RebuildRuns.Any(r => r.OrganizationId == c.OrganizationId && RebuildKinds.Operational.Contains(r.Kind) && r.Status == RunStatuses.Running))
+                .Select(c => c.OrganizationId).ToListAsync(cancellationToken);
+            foreach (var id in rebuilds)
+            {
+                if (await ClaimAsync(context, "rebuild_runs", id, cancellationToken))
+                {
+                    await using var runScope = scopes.CreateAsyncScope();
+                    await runScope.ServiceProvider.GetRequiredService<OperationalLoader>().ExecuteAsync(id, cancellationToken);
+                }
+            }
+        }
+
+        foreach (var companyId in loads)
+        {
+            await LoadOperationalAsync(companyId, cancellationToken);
+        }
+
+        foreach (var companyId in resyncs.Where(c => !_resyncRetry.TryGetValue(c, out var at) || at <= now))
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            try
+            {
+                await scope.ServiceProvider.GetRequiredService<OperationalLoader>().ResyncAsync(companyId, cancellationToken);
+                _resyncRetry.Remove(companyId);
+            }
+            catch (DependencyUnavailableException ex)
+            {
+                _resyncRetry[companyId] = now.AddSeconds(projections.Value.LoadRetrySeconds);
+                LogResyncFailed(logger, companyId, ex.Message);
+            }
+        }
+    }
+
+    private async Task LoadOperationalAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
+        var run = RebuildRun.Request(companyId, RebuildKinds.OperationalLoad, null, null, time.GetUtcNow());
+        context.RebuildRuns.Add(run);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return; // an operational run started for the company meanwhile (ux_rebuild_runs_operational_running)
+        }
+
+        if (await ClaimAsync(context, "rebuild_runs", run.Id, cancellationToken))
+        {
+            await using var runScope = scopes.CreateAsyncScope();
+            await runScope.ServiceProvider.GetRequiredService<OperationalLoader>().ExecuteAsync(run.Id, cancellationToken);
         }
     }
 
@@ -186,6 +298,61 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
         }
     }
 
+    /// <summary>
+    /// C11b scheduled operational reconciliation (OperationalAccountingEvents.md §3.4): live companies without an operational
+    /// run in the last <c>IntervalMinutes</c> get one over the last <c>LookbackDays</c> – at most <c>CompaniesPerPass</c> per pass,
+    /// the longest-unreconciled first. <c>IntervalMinutes = 0</c> turns scheduled runs off.
+    /// </summary>
+    private async Task ScheduleOperationalAsync(CancellationToken cancellationToken)
+    {
+        var o = operational.Value;
+        if (o.IntervalMinutes <= 0)
+        {
+            return;
+        }
+
+        var now = time.GetUtcNow();
+        var due = now.AddMinutes(-o.IntervalMinutes);
+        List<Guid> companies;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
+            companies = await context.Companies.AsNoTracking()
+                .Where(c => c.Status == CompanyStatuses.Live && c.LoadedAt != null && !context.OperationalRuns.Any(r => r.OrganizationId == c.OrganizationId && r.StartedAt >= due))
+                .OrderBy(c => context.OperationalRuns.Where(r => r.OrganizationId == c.OrganizationId).Max(r => (DateTimeOffset?)r.StartedAt) ?? DateTimeOffset.MinValue)
+                .ThenBy(c => c.OrganizationId)
+                .Take(o.CompaniesPerPass).Select(c => c.OrganizationId).ToListAsync(cancellationToken);
+        }
+
+        var to = DateOnly.FromDateTime(now.UtcDateTime);
+        foreach (var companyId in companies)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var context = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
+            var run = OperationalReconciliationRun.Start(companyId, ReconciliationTriggers.Scheduled, OperationalWindow.Lookback(to, o.LookbackDays), to, null, now);
+            context.OperationalRuns.Add(run);
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                continue; // a manual run is already running for the company (ux_operational_reconciliation_runs_running)
+            }
+
+            await ReconcileOperationalAsync(context, run.Id, cancellationToken);
+        }
+    }
+
+    private async Task ReconcileOperationalAsync(ReportingDbContext context, Guid runId, CancellationToken cancellationToken)
+    {
+        if (await ClaimAsync(context, "operational_reconciliation_runs", runId, cancellationToken))
+        {
+            await using var runScope = scopes.CreateAsyncScope();
+            await runScope.ServiceProvider.GetRequiredService<OperationalReconciliationRunner>().ExecuteAsync(runId, cancellationToken);
+        }
+    }
+
     private async Task ReconcileAsync(ReportingDbContext context, Guid runId, CancellationToken cancellationToken)
     {
         if (await ClaimAsync(context, "reconciliation_runs", runId, cancellationToken))
@@ -200,6 +367,8 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
     {
         "rebuild_runs" => await context.Database.ExecuteSqlAsync($"UPDATE reporting.rebuild_runs SET claimed_at = now() WHERE id = {id} AND claimed_at IS NULL", cancellationToken) == 1,
         "reconciliation_runs" => await context.Database.ExecuteSqlAsync($"UPDATE reporting.reconciliation_runs SET claimed_at = now() WHERE id = {id} AND claimed_at IS NULL", cancellationToken) == 1,
+        "operational_reconciliation_runs" => await context.Database.ExecuteSqlAsync(
+            $"UPDATE reporting.operational_reconciliation_runs SET claimed_at = now() WHERE id = {id} AND claimed_at IS NULL", cancellationToken) == 1,
         _ => throw new ArgumentOutOfRangeException(nameof(table), table, "Unknown run table."),
     };
 
@@ -214,6 +383,14 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
         {
             LogRetention(logger, reconciliations, rebuilds);
         }
+
+        // C11b: operational runs (their differences cascade) after Reporting:OperationalReconciliation:RunRetentionDays.
+        var operationalBefore = time.GetUtcNow().AddDays(-operational.Value.RunRetentionDays);
+        var operationalRuns = await context.OperationalRuns.Where(r => r.StartedAt < operationalBefore && r.Outcome != ReconciliationOutcomes.Running).ExecuteDeleteAsync(cancellationToken);
+        if (operationalRuns > 0)
+        {
+            LogOperationalRetention(logger, operationalRuns);
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A reporting run pass failed; it runs again at the next interval.")]
@@ -224,6 +401,12 @@ public sealed partial class ProjectionRunWorker(IServiceScopeFactory scopes, IOp
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reporting history retention: {Reconciliations} reconciliation run(s) and {Rebuilds} rebuild run(s) deleted.")]
     private static partial void LogRetention(ILogger logger, int reconciliations, int rebuilds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reporting operational re-read of company {CompanyId} could not run: {Reason}")]
+    private static partial void LogResyncFailed(ILogger logger, Guid companyId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reporting history retention: {Runs} operational reconciliation run(s) deleted.")]
+    private static partial void LogOperationalRetention(ILogger logger, int runs);
 }
 
 /// <summary>

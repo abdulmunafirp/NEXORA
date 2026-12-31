@@ -40,7 +40,7 @@ function New-RsUser([string] $Name, [string[]] $Permissions) {
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_RS_$($rsTag)_$Name".ToUpper(); name = "RT reference sync $rsTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $rs.Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -132,7 +132,7 @@ Invoke-TestCase 'RS-00' 'Set-up: company, standard chart, FY2026, customer; Live
     $rs.CurrentAssets = Get-RsGroup '1100'   # has sub-groups only: new groups go here
     $rs.CashGroup = Get-RsGroup '1110'       # has accounts only: new accounts go here
     $rs.Receivable = Get-RsAccount '1121'
-    $c = Invoke-RsAs $rs.Chart POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "C-$rsTag"; name = 'RT reference customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rs.Receivable; category = 'RETAIL' }
+    $c = New-RtParty $rs.Chart @{ code = "C-$rsTag"; name = 'RT reference customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rs.Receivable; category = 'RETAIL' }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $rs.Customer = $c.Json.data.id
     Wait-Until { (Get-RsScalar "select status from reporting.reporting_companies where organization_id = '$($rs.Company)';") -eq 'Live' } 120 'company Live'
@@ -232,12 +232,10 @@ Invoke-TestCase 'RS-05' 'Outdated event (out of order / clock skew): an older na
     Invoke-Mq PUT "/exchanges/nexora/$(ConvertTo-UriPart $partyExchange)" @{ type = 'fanout'; durable = $true; auto_delete = $false } | Out-Null
     New-CaptureQueue $capture $partyExchange
     try {
-        $p = (Invoke-RsAs $rs.Chart GET "$GatewayUrl/api/v1/accounts/parties/$($rs.Customer)").Json.data
-        $body = @{ party = @{ code = $p.code; name = "RS current $rsTag"; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rs.Receivable; category = 'RETAIL' }; rowVersion = $p.rowVersion }
-        Assert-Equal 200 (Invoke-RsAs $rs.Chart PUT "$GatewayUrl/api/v1/accounts/parties/$($rs.Customer)" $body).Code 'party renamed (name only)'
+        Assert-Equal 200 (Set-RtParty $rs.Chart $rs.Customer @{ name = "RS current $rsTag" }).Code 'party renamed (name only, Party service)'
         Wait-Until { $script:RsCaptured = @(Get-CapturedMessages $capture | Where-Object { $_.Text -like "*$($rs.Customer)*" }); $script:RsCaptured.Count -ge 1 } 20 'captured PartyUpdatedV1'
         Wait-RsInSync
-        Assert-True ((($script:RsCaptured[0].Text | ConvertFrom-Json).changedFields | Where-Object { $_ -notin 'name', 'code' }).Count -eq 0) 'the captured event changed the name only'
+        Assert-True ((($script:RsCaptured[0].Text | ConvertFrom-Json).changedFields | Where-Object { $_ -notin 'name', 'displayName', 'code' }).Count -eq 0) 'the captured event changed the name only (the display name follows the name)'
         # A wrong value in the store (its applied time unchanged), then an outdated event for the same party.
         Invoke-Sql "update reporting.parties set name = 'RS wrong value' where id = '$($rs.Customer)';" -Database $rsDb | Out-Null
         $stale = $script:RsCaptured[0].Text | ConvertFrom-Json

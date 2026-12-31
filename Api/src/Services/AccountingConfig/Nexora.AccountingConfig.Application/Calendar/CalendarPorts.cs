@@ -92,7 +92,9 @@ public sealed record FinancialPeriodDto(
     DateTimeOffset StatusChangedAt,
     string StatusChangedBy,
     uint RowVersion,
-    string? StatusChangedByName = null);
+    string? StatusChangedByName = null,
+    DateOnly? YearStartDate = null,
+    DateOnly? YearEndDate = null);
 
 /// <summary>A period status change; <c>ChangedByName</c> is the display name of <c>ChangedBy</c> (user id or <c>system</c>).</summary>
 public sealed record PeriodStatusChangeDto(string FromStatus, string ToStatus, string? Reason, DateTimeOffset ChangedAt, string ChangedBy, string? ChangedByName);

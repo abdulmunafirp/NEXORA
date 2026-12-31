@@ -55,6 +55,11 @@ public sealed partial class DocumentService(
             Invalid("file", $"Files of type '.{extension}' cannot be attached. Allowed: {string.Join(", ", limits.AllowedExtensions)}.");
         }
 
+        if (options.Value.IsImageOwner(ownerType) && !DocumentCatalogs.ImageExtensions.Contains(extension))
+        {
+            Invalid("file", $"Only images can be attached here: {string.Join(", ", DocumentCatalogs.ImageExtensions)}.");
+        }
+
         if (await documents.CountActiveAsync(ownerType, ownerId, cancellationToken) >= options.Value.MaxPerEntity)
         {
             Invalid("file", $"At most {options.Value.MaxPerEntity} files can be attached.");
@@ -118,6 +123,10 @@ public sealed partial class DocumentService(
         await audit.RecordAsync(Entry("document.removed", document, $"'{document.FileName}' removed: {document.RemovalReason}"), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await DeleteQuietlyAsync(document.StorageKey);
+        if (document.ThumbnailKey is { } thumbnail)
+        {
+            await DeleteQuietlyAsync(thumbnail);
+        }
     }
 
     private string UserId => currentUser.UserId ?? throw new ForbiddenAccessException("Attachments need a signed-in user.");
@@ -211,7 +220,7 @@ public sealed partial class DocumentService(
 /// Scans one pending document (M5, M6): Clean → downloadable; Infected → file deleted, uploader notified, audited;
 /// scanner error → retried up to <c>Documents:ScanAttempts</c>, then ScanFailed.
 /// </summary>
-public sealed partial class ScanProcessor(IFileStore files, IFileScanner scanner, IIntegrationEventPublisher publisher, IAuditPublisher audit, IOptions<DocumentOptions> options, TimeProvider time, ILogger<ScanProcessor> logger)
+public sealed partial class ScanProcessor(IFileStore files, IFileScanner scanner, ThumbnailService thumbnails, IIntegrationEventPublisher publisher, IAuditPublisher audit, IOptions<DocumentOptions> options, TimeProvider time, ILogger<ScanProcessor> logger)
 {
     public const string InfectedType = "document.infected";
 
@@ -234,6 +243,7 @@ public sealed partial class ScanProcessor(IFileStore files, IFileScanner scanner
         if (verdict == ScanVerdict.Clean)
         {
             document.MarkClean(time.GetUtcNow());
+            await thumbnails.CreateAsync(document, cancellationToken);
             return;
         }
 

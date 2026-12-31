@@ -105,6 +105,29 @@ public sealed class ReportingCompany
     /// <summary>First probe that saw postings not yet applied; null when nothing is pending.</summary>
     public DateTimeOffset? PendingSince { get; private set; }
 
+    // ---- Operational projections (Phase 4 C12a, OperationalReports.md OP-R7, Phase4_Database_Design.md §26.1): a status of its own
+    // beside the ledger status. Loaded lazily (first operational event, report or dashboard request); the last event time is kept by
+    // atomic SQL in the consumers, like the ledger counters.
+
+    public const int OperationalResyncMaxLength = 200;
+
+    /// <summary>Operational load status (<see cref="CompanyStatuses"/>).</summary>
+    public string OperationalStatus { get; private set; } = CompanyStatuses.NotLoaded;
+
+    /// <summary>When the operational data first became <c>Live</c>.</summary>
+    public DateTimeOffset? OperationalLoadedAt { get; private set; }
+
+    /// <summary>Occurred-at of the newest applied operational event (<c>meta.operationalDataAsOf</c>).</summary>
+    public DateTimeOffset? OperationalLastEventAt { get; private set; }
+
+    /// <summary>Record kinds to re-read (comma list, e.g. <c>SalesDocuments,SalesOrders</c>); null when none is pending.</summary>
+    public string? OperationalResyncRequested { get; private set; }
+
+    /// <summary>Latest operational re-read request (X13 rule: the latest time is kept).</summary>
+    public DateTimeOffset? OperationalResyncRequestedAt { get; private set; }
+
+    public bool IsOperationalReady => OperationalStatus is CompanyStatuses.Live or CompanyStatuses.Rebuilding;
+
     public bool IsLive => Status == CompanyStatuses.Live;
 
     public bool NeedsLoad => Status is CompanyStatuses.NotLoaded or CompanyStatuses.Loading;
@@ -232,6 +255,72 @@ public sealed class ReportingCompany
         var pending = EngineLineCount is { } engine ? Math.Max(0, engine - LedgerLineCount) : 0;
         var lag = pending > 0 && PendingSince is { } since ? Math.Max(0, (long)(now - since).TotalSeconds) : 0;
         return new Freshness(LastPostedAt, pending, lag, lag > warnSeconds, EngineCheckedAt);
+    }
+
+    /// <summary>The operational load is wanted (lazy, OP-R7): a company not loaded yet starts loading; any other status stays.</summary>
+    public bool RequestOperationalLoad()
+    {
+        if (OperationalStatus != CompanyStatuses.NotLoaded)
+        {
+            return false;
+        }
+
+        OperationalStatus = CompanyStatuses.Loading;
+        return true;
+    }
+
+    /// <summary>The operational load completed: the operational reports answer from now on.</summary>
+    public void CompleteOperationalLoad(DateTimeOffset at)
+    {
+        OperationalStatus = CompanyStatuses.Live;
+        OperationalLoadedAt ??= at;
+    }
+
+    /// <summary>An operational rebuild runs: the live rows keep serving (OperationalReports.md §1.5).</summary>
+    public void StartOperationalRebuild()
+    {
+        if (OperationalStatus == CompanyStatuses.Live)
+        {
+            OperationalStatus = CompanyStatuses.Rebuilding;
+        }
+    }
+
+    /// <summary>The operational rebuild ended (completed or failed).</summary>
+    public void EndOperationalRebuild()
+    {
+        if (OperationalStatus == CompanyStatuses.Rebuilding)
+        {
+            OperationalStatus = CompanyStatuses.Live;
+        }
+    }
+
+    /// <summary>Re-read of record kinds requested (reconciliation drift); kinds accumulate, the latest request time is kept.</summary>
+    public void RequestOperationalResync(IEnumerable<string> kinds, DateTimeOffset at)
+    {
+        var merged = (OperationalResyncRequested ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Concat(kinds).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (merged.Count == 0)
+        {
+            return;
+        }
+
+        var text = string.Join(',', merged);
+        OperationalResyncRequested = text.Length <= OperationalResyncMaxLength ? text : text[..OperationalResyncMaxLength];
+        OperationalResyncRequestedAt = Latest(OperationalResyncRequestedAt, at);
+    }
+
+    /// <summary>The requested kinds, in order.</summary>
+    public IReadOnlyList<string> OperationalResyncKinds() =>
+        (OperationalResyncRequested ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>The re-read committed; a request raised after <paramref name="startedAt"/> stays pending.</summary>
+    public void CompleteOperationalResync(DateTimeOffset startedAt)
+    {
+        if (OperationalResyncRequestedAt is { } at && at <= startedAt)
+        {
+            OperationalResyncRequested = null;
+            OperationalResyncRequestedAt = null;
+        }
     }
 
     private DateTimeOffset? Covered(DateTimeOffset? requestedAt) => requestedAt is { } at && LoadStartedAt is { } start && at > start ? requestedAt : null;

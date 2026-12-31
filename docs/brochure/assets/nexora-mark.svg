@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="320" height="320" role="img" aria-label="NEXORA">
+  <defs>
+    <linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3a6b"/><stop offset=".55" stop-color="#0b1f42"/><stop offset="1" stop-color="#050f24"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dda3"/><stop offset=".5" stop-color="#d2a552"/><stop offset="1" stop-color="#a87a2a"/></linearGradient>
+    <linearGradient id="h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c9"/><stop offset="1" stop-color="#d9b15f"/></linearGradient>
+  </defs>
+  <path d="M50 2 92 26v48L50 98 8 74V26Z" fill="url(#n)" stroke="url(#g)" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M30 31 41 25v50l-11-6Z" fill="url(#g)"/>
+  <path d="M59 25 70 31v38l-11 6Z" fill="url(#g)"/>
+  <path d="M41 25 59 58v17L41 42Z" fill="url(#h)"/>
+</svg>

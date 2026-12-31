@@ -12,7 +12,7 @@ rem  Copyright: (c) 2026 NEXORA
 rem ============================================================================================
 setlocal
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ports = [ordered]@{ Identity = 7111; Audit = 7131; UserAdmin = 7121; Sample = 7101; Configuration = 7141; AcctConfig = 7151; Engine = 7161; Workflow = 7171; Reporting = 7181; Notification = 7191; Document = 7201; Gateway = 17000; Frontend = 7001 };" ^
+  "$ports = [ordered]@{ Identity = 7111; Audit = 7131; UserAdmin = 7121; Sample = 7101; Configuration = 7141; AcctConfig = 7151; Engine = 7161; Workflow = 7171; Reporting = 7181; Notification = 7191; Document = 7201; Party = 7211; Inventory = 7221; Purchasing = 7231; Sales = 7241; Gateway = 17000; Frontend = 7001 };" ^
   "foreach ($name in $ports.Keys) {" ^
   "  $conn = Get-NetTCPConnection -State Listen -LocalPort $ports[$name] -ErrorAction SilentlyContinue | Select-Object -First 1;" ^
   "  if ($conn) { try { Stop-Process -Id $conn.OwningProcess -Force -ErrorAction Stop; Write-Host ('Stopped {0} (port {1})' -f $name, $ports[$name]) }" ^

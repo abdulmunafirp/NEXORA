@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AppError, errorCodeOf, toUserMessage } from '@/shared/errors/AppError';
-import { AuthErrorCodes } from '../models/authModels';
+import { AuthErrorCodes, type ChangePasswordInput } from '../models/authModels';
 import { useAuth } from './authContext';
 
 export interface ChangePasswordValues {
@@ -28,8 +28,8 @@ function toFailure(error: unknown): ChangePasswordFailure {
   return { message: toUserMessage(error), rules: [] };
 }
 
-/** Change-password workflow shared by the forced page (with username) and the voluntary dialog (signed in). */
-export function useChangePassword(username: string | undefined, onSuccess: () => void) {
+/** Change-password workflow shared by the forced page (with the sign-in from the login page) and the voluntary dialog. */
+export function useChangePassword(signIn: Pick<ChangePasswordInput, 'username' | 'rememberMe'>, onSuccess: () => void) {
   const { changePassword } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<ChangePasswordFailure | null>(null);
@@ -38,7 +38,7 @@ export function useChangePassword(username: string | undefined, onSuccess: () =>
     setSubmitting(true);
     setFailure(null);
     try {
-      await changePassword({ ...(username ? { username } : {}), ...values });
+      await changePassword({ ...signIn, ...values });
       onSuccess();
     } catch (error) {
       setFailure(toFailure(error));

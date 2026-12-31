@@ -1,0 +1,582 @@
+/*
+ * Modern theme: the client's brand guide (docs/UI/reference/YOA.pdf) and the navigation of sample.jpg. Active while <html> has
+ * data-theme="modern" (shared/theme/ThemeProvider.tsx); the Classic theme is not affected by this file.
+ * Ant Design's own colours: shared/theme/modernTheme.ts.
+ */
+/* Quicksand's digits differ in width; these (Inter) keep amounts aligned in columns. Medium text (500)
+ * takes the 400 digits: Inter looks heavier than Quicksand at the same weight. */
+@font-face {
+  font-family: 'Aligned Digits';
+  src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 400;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+
+@font-face {
+  font-family: 'Aligned Digits';
+  src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+
+:root[data-theme='modern'] {
+  --navy: #000916;
+  --gold: #d2a552;
+  --cream: #fff6e9;
+  --font-sans: 'Aligned Digits', 'Quicksand Variable', Quicksand, ui-sans-serif, system-ui, sans-serif;
+  --pattern: url('/branding/yoa-pattern.svg');
+  --pattern-band: url('/branding/yoa-pattern-band.svg');
+  --font-display: 'Julius Sans One', var(--font-sans);
+  --color-brand-primary: #855f1c;
+  --color-brand-dark: #6a4a12;
+  --color-canvas: #fff6e9;
+  --color-rail: #fff6e9;
+  --color-rail-hover: #f6dfca;
+  --color-rail-label: #665c4b;
+  --color-panel-active: #faecdf;
+  --color-line: #f1e0cb;
+  --color-ink: #000916;
+  --color-ink-muted: #565c69;
+  --identity-background: linear-gradient(90deg, #000916 45%, rgb(0 9 22 / 0.55)), var(--pattern-band) right center / auto 100% repeat-x, #000916;
+  --chart-1: #34548f;
+  --chart-2: #bd8a30;
+  --chart-3: #9a4660;
+  --tint-blue: #faecdf;
+  --tint-teal: #f7ead2;
+  --tint-slate: #faecdf;
+  --tint-orange: #f7ead2;
+  --tint-border-blue: #efd6bf;
+  --tint-border-teal: #e4c896;
+  --tint-border-slate: #efd6bf;
+  --tint-border-orange: #e4c896;
+  --btn-primary-gradient: linear-gradient(135deg, #1a2b4a 0%, #0b1a33 55%, #000916 100%);
+  --btn-primary-gradient-hover: linear-gradient(135deg, #263a5e 0%, #15264a 55%, #0b1a33 100%);
+  --btn-primary-gradient-active: linear-gradient(135deg, #0b1a33 0%, #000916 100%);
+}
+
+[data-theme='modern'] body {
+  font-weight: 500;
+}
+
+[data-theme='modern'] .apexcharts-canvas :is(text, div, span) {
+  font-family: var(--font-sans) !important;
+}
+
+/* The header (64px) is shown on every screen size. */
+[data-theme='modern'] .app-shell {
+  --table-page-space: 464px;
+}
+
+[data-theme='modern'] #app-content-scroll h3.ant-typography {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+/* ---- Workspace tabs: navy bar, gold for the open page ---- */
+[data-theme='modern'] .workspace-tabs {
+  background: linear-gradient(90deg, #000916 55%, rgb(0 9 22 / 0.35)), var(--pattern-band) right center / auto 100% repeat-x, #000916;
+  border-color: rgb(210 165 82 / 0.5);
+}
+
+[data-theme='modern'] .workspace-tabs .ant-tabs-tab .ant-tabs-tab-btn,
+[data-theme='modern'] .workspace-tabs .ant-tabs-nav-more {
+  color: rgb(255 246 233 / 0.82);
+}
+
+[data-theme='modern'] .workspace-tabs .ant-tabs-tab:hover .ant-tabs-tab-btn,
+[data-theme='modern'] .workspace-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #e9c37a;
+}
+
+[data-theme='modern'] .workspace-tabs .ant-tabs-ink-bar {
+  background: var(--gold);
+}
+
+/* On phones the tabs need the whole bar. */
+@media (width < 768px) {
+  [data-theme='modern'] .workspace-tabs {
+    background: var(--navy);
+  }
+}
+
+[data-theme='modern'] .ant-avatar:not(.ant-avatar-image) {
+  background: var(--navy);
+  color: #f3d9a4;
+}
+
+/* ---- Header ---- */
+.modern-header {
+  position: relative;
+  z-index: 901;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  height: 64px;
+  padding-inline: 20px;
+  background: #faecdf;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.modern-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  min-width: 36px;
+  padding-inline: 10px 14px;
+  margin-right: 8px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: var(--navy);
+  color: #f3d9a4;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: box-shadow 200ms ease;
+}
+
+.modern-menu-button:hover {
+  box-shadow: 0 0 0 3px rgb(210 165 82 / 0.3);
+}
+
+.modern-menu-button:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.modern-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.modern-status strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.modern-status kbd {
+  padding: 1px 6px;
+  border: 1px solid #b9b2a4;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.modern-status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--gold);
+}
+
+@media (max-width: 1099.98px) {
+  .modern-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .modern-status {
+    display: none;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .modern-header {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .modern-menu-button {
+    padding-inline: 0;
+    margin-right: 2px;
+  }
+}
+
+/* ---- Aura Orbit overlay ---- */
+.orbit-overlay {
+  position: fixed;
+  inset: 64px 0 0;
+  z-index: 900;
+  overflow: hidden auto;
+  color: var(--cream);
+  background: linear-gradient(rgb(0 9 22 / 0.9), rgb(0 9 22 / 0.9)), var(--pattern) center / 420px auto, rgb(0 9 22 / 0.9);
+  backdrop-filter: blur(18px);
+  animation: orbit-fade 220ms ease both;
+}
+
+.orbit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 334px;
+  align-items: center;
+  gap: 24px;
+  height: 100%;
+  min-height: 500px;
+  padding: 0 34px 0 16px;
+}
+
+/* --o is one design pixel of the orbit (orbitMenuData.ts): it fits the drawing into the free height and width. */
+.orbit-stage {
+  --o: clamp(0.7px, min((100dvh - 64px) / 690, (100vw - 400px) / 880), 1.5px);
+  position: relative;
+  justify-self: center;
+  width: calc(var(--o) * 860);
+  height: calc(var(--o) * 680);
+}
+
+.orbit-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--gold);
+  pointer-events: none;
+}
+
+.orbit-hub-ring {
+  fill: rgb(210 165 82 / 0.07);
+  filter: drop-shadow(0 0 14px rgb(210 165 82 / 0.75));
+}
+
+.orbit-dot {
+  fill: var(--gold);
+  stroke: none;
+  filter: drop-shadow(0 0 5px var(--gold));
+}
+
+.orbit-text {
+  position: absolute;
+  inset: 0;
+  width: calc(var(--o) * 340);
+  height: calc(var(--o) * 340);
+  margin: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.orbit-text text {
+  fill: var(--cream);
+  font-size: 12px;
+}
+
+.orbit-spin {
+  animation: orbit-spin 120s linear infinite;
+}
+
+.orbit-text.orbit-spin {
+  animation: orbit-fade 300ms ease both, orbit-spin 80s linear infinite reverse;
+}
+
+.orbit-stage:hover .orbit-spin {
+  animation-play-state: running, paused;
+}
+
+.orbit-stage:hover g.orbit-spin {
+  animation-play-state: paused;
+}
+
+.orbit-hub {
+  position: absolute;
+  inset: 0;
+  width: calc(var(--o) * 236);
+  height: calc(var(--o) * 236);
+  margin: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(210 165 82 / 0.22), transparent 68%);
+}
+
+.orbit-hub::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(transparent 52%, rgb(0 9 22 / 0.88) 80%);
+}
+
+.orbit-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+
+.orbit-image[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+.orbit-hub-title {
+  position: absolute;
+  inset: auto 0 9%;
+  z-index: 1;
+  padding-inline: 18%;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: max(11px, calc(var(--o) * 14));
+  line-height: 1.15;
+  color: #fff6e9;
+  animation: orbit-fade 320ms ease both;
+}
+
+.orbit-node {
+  position: absolute;
+  left: calc(50% + var(--o) * var(--x));
+  top: calc(50% + var(--o) * var(--y));
+  animation: orbit-arrive 520ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 45ms) both;
+}
+
+.orbit-node button {
+  position: absolute;
+  width: calc(var(--o) * 60);
+  height: calc(var(--o) * 60);
+  padding: 0;
+  translate: -50% -50%;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.orbit-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid var(--gold);
+  border-radius: 50%;
+  background: #0c1320;
+  color: #e9c37a;
+  font-size: calc(var(--o, 1px) * 25);
+  box-shadow: 0 0 10px rgb(210 165 82 / 0.28);
+  transition: scale 200ms ease, box-shadow 200ms ease, background-color 200ms ease, color 200ms ease;
+}
+
+.orbit-icon svg {
+  width: 60%;
+  height: 60%;
+  fill: currentColor;
+}
+
+.orbit-node button:hover .orbit-icon,
+.orbit-node[data-active='true'] .orbit-icon {
+  scale: 1.05;
+  box-shadow: 0 0 22px rgb(210 165 82 / 0.75);
+}
+
+.orbit-node[data-active='true'] .orbit-icon {
+  scale: 1.14;
+  background: radial-gradient(circle, #f0cd86, #c39138);
+  color: var(--navy);
+}
+
+.orbit-node button:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 7px;
+}
+
+.orbit-label {
+  position: absolute;
+  width: max-content;
+  max-width: calc(var(--o) * 150);
+  font-size: max(11.5px, calc(var(--o) * 13.5));
+  font-weight: 600;
+  line-height: 1.22;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px var(--navy);
+}
+
+.orbit-number {
+  font-weight: 400;
+  color: var(--gold);
+}
+
+[data-side='right'] .orbit-label {
+  left: calc(100% + 13px);
+  top: 50%;
+  translate: 0 -50%;
+  text-align: left;
+}
+
+[data-side='left'] .orbit-label {
+  right: calc(100% + 13px);
+  top: 50%;
+  translate: 0 -50%;
+  text-align: right;
+}
+
+[data-side='top'] .orbit-label,
+[data-side='bottom'] .orbit-label {
+  left: 50%;
+  translate: -50% 0;
+  text-align: center;
+}
+
+[data-side='top'] .orbit-label {
+  bottom: calc(100% + 9px);
+}
+
+[data-side='bottom'] .orbit-label {
+  top: calc(100% + 9px);
+}
+
+/* ---- Quick links ---- */
+.orbit-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: calc(100dvh - 104px);
+  padding: 18px;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 14px;
+  background: rgb(255 246 233 / 0.94);
+  color: var(--color-ink);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
+  animation: orbit-panel-in 360ms ease 120ms both;
+}
+
+.orbit-panel-title {
+  margin: 0 0 12px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #d9ccb3;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.orbit-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid #fff;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.72);
+  color: #000916 !important;
+  box-shadow: 0 1px 4px rgb(0 9 22 / 0.1);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.orbit-card:hover,
+.orbit-card[aria-current='true'] {
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--gold), 0 4px 14px rgb(138 100 32 / 0.22);
+}
+
+.orbit-card:focus-visible {
+  outline: 2px solid #855f1c;
+  outline-offset: 2px;
+}
+
+.orbit-card-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: #faecdf;
+  color: #7a5718;
+  font-size: 18px;
+}
+
+/* ---- Phones and tablets: list on a golden line ---- */
+.orbit-list {
+  position: relative;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+
+.orbit-list li {
+  position: relative;
+}
+
+.orbit-list > ol > li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 52px;
+  bottom: -12px;
+  left: 26px;
+  border-left: 1px dashed rgb(210 165 82 / 0.6);
+}
+
+.orbit-list button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.orbit-list button:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 3px;
+}
+
+.orbit-list .orbit-icon {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
+}
+
+.orbit-list li[data-active='true'] .orbit-icon {
+  background: radial-gradient(circle, #f0cd86, #c39138);
+  color: var(--navy);
+}
+
+.orbit-list .orbit-card {
+  background: #fff6e9;
+}
+
+@keyframes orbit-fade {
+  from { opacity: 0; }
+}
+
+@keyframes orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbit-arrive {
+  from { opacity: 0; left: 50%; top: 50%; scale: 0.4; }
+}
+
+@keyframes orbit-panel-in {
+  from { opacity: 0; transform: translateX(24px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-overlay,
+  .orbit-overlay * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

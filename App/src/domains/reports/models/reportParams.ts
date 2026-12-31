@@ -5,13 +5,15 @@
 export type ParamValue = string | readonly string[];
 export type ReportParams = Readonly<Record<string, ParamValue | undefined>>;
 
-/** Parameters that can repeat (`unitIds=a&unitIds=b`). */
-const MULTI = new Set(['unitIds', 'accountIds', 'types', 'sourceModules', 'voucherTypes', 'bankAccountIds', 'partyIds', 'categories']);
+/** Parameters that can repeat (`unitIds=a&unitIds=b`) on every screen that has them. */
+const MULTI = new Set(['unitIds', 'accountIds', 'types', 'sourceModules', 'voucherTypes', 'bankAccountIds', 'partyIds', 'categories',
+  'mainCategoryIds', 'categoryIds', 'locationIds', 'purityIds', 'metalIds', 'statuses', 'kinds']);
 
-export function paramsFromSearch(search: URLSearchParams, keys: readonly string[]): ReportParams {
+/** `multi`: keys that repeat on this screen only (`groupBy` takes several values on stock summary, one elsewhere). */
+export function paramsFromSearch(search: URLSearchParams, keys: readonly string[], multi?: readonly string[]): ReportParams {
   const result: Record<string, ParamValue> = {};
   for (const key of keys) {
-    if (MULTI.has(key)) {
+    if (MULTI.has(key) || multi?.includes(key)) {
       const values = search.getAll(key).filter((v) => v !== '');
       if (values.length > 0) result[key] = values;
     } else {

@@ -1,18 +1,19 @@
-interface BrandMarkProps {
-  readonly name: string;
-  readonly collapsed: boolean;
+/** Client logos (docs/UI/logo-owl.png and logo-gold.png, trimmed to 320 px high), served from public/branding: replaceable without a rebuild. */
+const LOGOS = {
+  owl: `${import.meta.env.BASE_URL}branding/yoa-owl.webp`,
+  gold: `${import.meta.env.BASE_URL}branding/yoa-gold.webp`,
+} as const;
+
+interface BrandLogoProps {
+  /** Height in pixels, or a CSS length; the width follows. */
+  readonly size: number | string;
+  /** The gold mark is used on the sign-in pages, the owl everywhere else. */
+  readonly variant?: keyof typeof LOGOS;
+  /** Text for assistive technology; leave out where the name stands next to the logo. */
+  readonly alt?: string;
 }
 
-/**
- * Text wordmark used until the client logo is supplied in docs/reference (decision D9).
- */
-export function BrandMark({ name, collapsed }: BrandMarkProps) {
-  return (
-    <div className="flex h-16 items-center gap-3 px-5" aria-label={name}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white text-sm font-bold text-brand-dark">
-        {name.charAt(0)}
-      </span>
-      {!collapsed && <span className="text-base font-semibold tracking-[0.18em] text-white">{name}</span>}
-    </div>
-  );
+/** Client logo. Made for light backgrounds. */
+export function BrandLogo({ size, variant = 'owl', alt = '' }: BrandLogoProps) {
+  return <img src={LOGOS[variant]} alt={alt} className="block w-auto max-w-none shrink-0" style={{ height: size }} />;
 }

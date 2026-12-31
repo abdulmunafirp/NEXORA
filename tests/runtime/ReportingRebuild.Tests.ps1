@@ -50,7 +50,7 @@ function New-RbUser([string] $Company, [string] $Name, [string[]] $Permissions) 
     $id = $r.Json.data.id
     Wait-Until { (Get-SqlScalar "select identity_status from useradmin.users where id = '$id';" 'nexora_useradmin') -eq 'Provisioned' } 60 "provisioning of $username"
     $role = (Invoke-Api POST "$UserAdminUrl/api/v1/roles" (@{ code = "RT_RB_$($rbTag)_$Name".ToUpper(); name = "RT rebuild $rbTag $Name" } | ConvertTo-Json -Compress)).Json.data
-    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @($Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
+    Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/roles/$($role.id)/permissions" (@{ permissionKeys = @(Get-RtPartyPermissions $Permissions); rowVersion = $role.rowVersion } | ConvertTo-Json -Compress)).Code "permissions of $Name"
     Assert-Equal 200 (Invoke-Api PUT "$UserAdminUrl/api/v1/users/$id/roles" (@{ organizationId = $Company; roleIds = @($role.id) } | ConvertTo-Json -Compress)).Code "role of $Name"
     $password = New-PolicyPassword
     Invoke-Sql "update identity.user_credentials set password_hash = '$(New-PasswordHashV3 $password)', must_change_password = false where user_id = '$id';" -Database 'nexora_identity' | Out-Null
@@ -106,11 +106,21 @@ function Wait-RbRun([string] $Table, [string] $RunId, [string[]] $Final, [int] $
 function Wait-RbLive { Wait-Until { (Get-RbScalar "select status from reporting.reporting_companies where organization_id = '$($rb.Company)';") -eq 'Live' } 120 'company Live' }
 
 # ---- C2 remediation helpers (RB-10..RB-14) ---------------------------------------------------------------------------
-# Requests a manual rebuild and returns its id once the copy is done and the Development pause before the swap has begun.
+# Requests a manual rebuild, holds it in the Development pause before the swap (R-C4-a test seam: the run waits until
+# Resume-RbRebuild however long the set-up takes) and returns its id once the copy is done and the pause has begun.
+# A run still held by a test that failed is released first, so it cannot block the next rebuild.
 function Start-RbPausedRebuild([string] $Reason) {
+    if ($script:RbHeldRun) {
+        Invoke-RbAs $rb.Clerk POST "$rbApi/rebuild-runs/$($script:RbHeldRun)/test-release" | Out-Null
+        Wait-RbRun 'rebuild_runs' $script:RbHeldRun @('Completed', 'Failed') | Out-Null
+        $script:RbHeldRun = $null
+    }
     $r = Invoke-RbAs $rb.Clerk POST "$rbApi/rebuild" @{ reason = $Reason }
     Assert-Equal 202 $r.Code "rebuild requested ($($r.Body))"
     $run = $r.Json.data.runId
+    $h = Invoke-RbAs $rb.Clerk POST "$rbApi/rebuild-runs/$run/test-hold"
+    Assert-Equal '200|True' "$($h.Code)|$($h.Json.data.held)" "rebuild held in its test pause ($($h.Body))"
+    $script:RbHeldRun = $run
     Wait-Until { ((Get-RbScalar "select (claimed_at is not null and entries_loaded > 0)::text from reporting.rebuild_runs where id = '$run';") -eq 'true') -and (@((Get-ServiceLog 'reporting') -match "Rebuild run ${run}: Development test pause").Count -gt 0) } 30 'copy finished, pause started'
     $run
 }
@@ -128,6 +138,13 @@ function Invoke-RbRebuildAfterRestart([string] $Reason) {
     }
 }
 function Assert-RbPaused([string] $Run) { Assert-Equal 'Running' (Get-RbScalar "select status from reporting.rebuild_runs where id = '$Run';") 'set-up finished while the run waits before its swap' }
+# The set-up is done while the run is still held before its swap: release it (the swap follows).
+function Resume-RbRebuild([string] $Run) {
+    Assert-RbPaused $Run
+    $r = Invoke-RbAs $rb.Clerk POST "$rbApi/rebuild-runs/$Run/test-release"
+    Assert-Equal '200|False' "$($r.Code)|$($r.Json.data.held)" "rebuild released ($($r.Body))"
+    $script:RbHeldRun = $null
+}
 function Wait-RbJournalLive([string] $Journal, [int] $Lines = 2) { Wait-Until { (Get-RbScalar "select count(*) from reporting.ledger_lines where journal_id = '$Journal';") -eq "$Lines" } 30 "journal $Journal applied to the live projection" }
 function Get-RbBalanceMismatches {
     Get-RbScalar "select count(*) from (select organization_unit_id, ledger_account_id, period_id, journal_class, sum(debit) d, sum(credit) c from reporting.ledger_lines where organization_id = '$($rb.Company)' group by 1,2,3,4) l full join (select * from reporting.period_balances where organization_id = '$($rb.Company)') b using (organization_unit_id, ledger_account_id, period_id, journal_class) where l.d is distinct from b.debit_total or l.c is distinct from b.credit_total;"
@@ -160,7 +177,7 @@ Invoke-TestCase 'RB-00' 'Set-up: company with branch, standard chart, FY2026, cu
     $scope = Invoke-Api PUT "$UserAdminUrl/api/v1/users/$($rb.Branch.Id)/data-scopes?organizationId=$($rb.Company)" (@{ scopes = @(@{ scopeType = 'Unit'; unitId = $rb.B1; includeDescendants = $true }) } | ConvertTo-Json -Compress -Depth 5)
     Assert-Equal 200 $scope.Code "data scope B1 ($($scope.Body))"
     $rb.Stranger = New-RbUser $rb.Other 'stranger' @('reports.projection.view', 'reports.projection.rebuild')
-    $c = Invoke-RbAs $rb.Clerk POST "$GatewayUrl/api/v1/accounts/parties" @{ code = "C-$rbTag"; name = 'RT rebuild customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rb.Receivable }
+    $c = New-RtParty $rb.Clerk @{ code = "C-$rbTag"; name = 'RT rebuild customer'; partyType = 'Customer'; creditDays = 30; receivableAccountId = $rb.Receivable }
     Assert-Equal 201 $c.Code "customer ($($c.Body))"
     $rb.Customer = $c.Json.data.id
     Invoke-RbJournal @((New-RbLine $rb.Bank 1000 0), (New-RbLine $rb.Capital 0 1000)) | Out-Null
@@ -196,11 +213,9 @@ Invoke-TestCase 'RB-02' 'Rebuild consistency: journals posted while the rebuild 
     Invoke-Mq PUT "/exchanges/nexora/$(ConvertTo-UriPart $rbLedgerExchange)" @{ type = 'fanout'; durable = $true; auto_delete = $false } | Out-Null
     New-CaptureQueue $capture $rbLedgerExchange
     try {
-        $r = Invoke-RbAs $rb.Clerk POST "$rbApi/rebuild" @{ reason = 'RT rebuild with concurrent postings' }
-        Assert-Equal 202 $r.Code "rebuild requested ($($r.Body))"
-        $run = $r.Json.data.runId
-        Wait-Until { ((Get-RbScalar "select (claimed_at is not null and entries_loaded > 0)::text from reporting.rebuild_runs where id = '$run';") -eq 'true') -and (@((Get-ServiceLog 'reporting') -match "Rebuild run $run").Count -gt 0) } 30 'copy finished, pause started'
+        $run = Start-RbPausedRebuild 'RT rebuild with concurrent postings'
         $during = Invoke-RbJournal @((New-RbLine $rb.Bank 33 0), (New-RbLine $rb.Capital 0 33)) '2026-01-20'
+        Resume-RbRebuild $run
         Assert-Equal 'Completed' (Wait-RbRun 'rebuild_runs' $run @('Completed', 'Failed')) 'run completed'
         Wait-RbInSync
         Assert-Equal '2' (Get-RbScalar "select count(*) from reporting.ledger_lines where journal_id = '$during';") 'journal posted during the rebuild present once'
@@ -281,12 +296,16 @@ Invoke-TestCase 'RB-05' 'Permissions and isolation: viewer reads but cannot rebu
 
 Invoke-TestCase 'RB-10' 'Verified merge, posting-time boundary: a journal posted after the copy and applied to live, whose live posted_at is moved 10 minutes before the run claim (old 5-minute window), is kept once with the Engine row; balances equal the lines; Reporting equals the Engine; audited as Report' {
     $run = Start-RbPausedRebuild 'RT rebuild posting-time boundary'
+    # The R-C4-a test hold: rebuild key, the active company's own latest run only.
+    Assert-Equal 403 (Invoke-RbAs $rb.Viewer POST "$rbApi/rebuild-runs/$run/test-hold").Code 'test hold needs reports.projection.rebuild'
+    Assert-Equal 404 (Invoke-RbAs $rb.Stranger POST "$rbApi/rebuild-runs/$run/test-release").Code 'another company cannot release the run'
+    Assert-Equal 404 (Invoke-RbAs $rb.Clerk POST "$rbApi/rebuild-runs/$([guid]::NewGuid())/test-hold").Code 'unknown run 404'
     $j = Invoke-RbJournal @((New-RbLine $rb.Bank 61 0), (New-RbLine $rb.Capital 0 61)) '2026-01-23'
     Wait-RbJournalLive $j
     Assert-Equal '0' (Get-RbScalar "select count(*) from reporting.ledger_lines_shadow where run_id = '$run' and journal_id = '$j';") 'the journal is not in the copy'
     # Simulates a long posting transaction / clock skew: the row's posted_at lies before claimed_at - 5 min.
     Invoke-Sql "update reporting.ledger_lines l set posted_at = r.claimed_at - interval '10 minutes' from reporting.rebuild_runs r where r.id = '$run' and l.journal_id = '$j';" -Database $rbDb | Out-Null
-    Assert-RbPaused $run
+    Resume-RbRebuild $run
     Assert-Equal 'Completed' (Wait-RbRun 'rebuild_runs' $run @('Completed', 'Failed')) 'run completed'
     Assert-Equal '2' (Get-RbScalar "select count(*) from reporting.ledger_lines where journal_id = '$j';") 'GL rows of the journal present exactly once'
     Assert-Equal '2' (Get-RbScalar "select live_rows_merged from reporting.rebuild_runs where id = '$run';") 'both rows were live candidates verified with the Engine'
@@ -309,7 +328,7 @@ Invoke-TestCase 'RB-11' 'Verified merge, tampering: a real live row with a chang
     Invoke-Sql "update reporting.ledger_lines set credit = credit + 9 where gl_entry_id = (select gl_entry_id from reporting.ledger_lines_shadow where run_id = '$run' and credit > 0 order by gl_entry_id limit 1);" -Database $rbDb | Out-Null
     Invoke-Sql "create temp table rt_fake as select * from reporting.ledger_lines where journal_id = '$k' and debit > 0; update rt_fake set gl_entry_id = '$fake', debit = 777, posted_at = now(); insert into reporting.ledger_lines select * from rt_fake;" -Database $rbDb | Out-Null
     Assert-Equal '1' (Get-RbScalar "select count(*) from reporting.ledger_lines where gl_entry_id = '$fake';") 'fake live row inserted'
-    Assert-RbPaused $run
+    Resume-RbRebuild $run
     Assert-Equal 'Completed' (Wait-RbRun 'rebuild_runs' $run @('Completed', 'Failed')) 'run completed'
     Assert-Equal '0' (Get-RbScalar "select count(*) from reporting.ledger_lines where gl_entry_id = '$fake';") 'fake row removed'
     Assert-Equal '71.0000|71.0000|2' (Get-RbScalar "select sum(debit)||'|'||sum(credit)||'|'||count(*) from reporting.ledger_lines where journal_id = '$k';") 'amounts of the uncopied journal restored from the Engine'
@@ -333,7 +352,7 @@ Invoke-TestCase 'RB-12' 'Event still queued at the swap: a journal posted during
         $l = Invoke-RbJournal @((New-RbLine $rb.Bank 81 0), (New-RbLine $rb.Capital 0 81)) '2026-01-25'
         Wait-Until { $script:RbQueued = @(Get-CapturedMessages $capture | Where-Object { $_.Text -like "*$l*" }); $script:RbQueued.Count -ge 1 } 20 'the Engine published the event'
         Assert-Equal '0' (Get-RbScalar "select count(*) from reporting.ledger_lines where journal_id = '$l';") 'event not applied before the swap'
-        Assert-RbPaused $run
+        Resume-RbRebuild $run
         Assert-Equal 'Completed' (Wait-RbRun 'rebuild_runs' $run @('Completed', 'Failed')) 'run completed'
         Assert-Equal '0|0' (Get-RbScalar "select (select count(*) from reporting.ledger_lines where journal_id = '$l')||'|'||live_rows_merged from reporting.rebuild_runs where id = '$run';") 'not in the copy, not live: absent after the swap'
         Restore-RbLedgerBinding
@@ -389,9 +408,11 @@ Invoke-TestCase 'RB-15' 'Run worker fairness (C3 follow-up): with a backlog of d
     $due = @((Get-RbScalar "select string_agg(organization_id::text, ',') from (select organization_id from reporting.reporting_companies where status = 'Live' and organization_id <> '$($rb.Company)' and loaded_at is not null order by loaded_at desc limit 5) c;") -split ',' | Where-Object { $_ })
     Assert-Equal 5 $due.Count 'five live test companies available'
     $list = ($due | ForEach-Object { "'$_'" }) -join ','
+    # Taken before the companies are made overdue (Phase 4 C6a): the worker passes every 2 s and may schedule the first
+    # of them before a later timestamp, which then never counted it.
+    $since = Get-RbScalar "select to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS.US')"
     Invoke-Sql ("update reporting.reconciliation_runs set started_at = started_at - interval '3 days' where organization_id in ($list) and status <> 'Running'; " +
         "update reporting.reporting_companies set loaded_at = loaded_at - interval '3 days', last_reconciled_at = last_reconciled_at - interval '3 days' where organization_id in ($list);") -Database $rbDb | Out-Null
-    $since = Get-RbScalar "select to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS.US')"
     $r = Invoke-RbAs $rb.Clerk POST "$rbApi/rebuild" @{ reason = 'RT rebuild behind a reconciliation backlog' }
     Assert-Equal 202 $r.Code "rebuild requested ($($r.Body))"
     $run = $r.Json.data.runId
@@ -505,7 +526,7 @@ if ($IncludeOutageTests) {
             Stop-TestService $script:engineService
             $stopped = $true
             Wait-Until { -not (Test-NexoraPortInUse 7162) } 30 'Engine stopped'
-            Assert-RbPaused $run
+            Resume-RbRebuild $run
             $before = "$(Get-RbDigest)#$(Get-RbBalancesDigest)#$(Get-RbItemsDigest)"
             Assert-Equal 'Failed' (Wait-RbRun 'rebuild_runs' $run @('Completed', 'Failed')) 'run failed'
             Assert-True ((Get-RbScalar "select message from reporting.rebuild_runs where id = '$run';") -like '*Accounting Engine (ledger verification)*') 'failed at the ledger verification'

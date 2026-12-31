@@ -51,6 +51,8 @@ public sealed class PeriodGrpcService(IMessageBus bus) : PeriodService.PeriodSer
         StartDate = p.StartDate.ToString(DateFormat, CultureInfo.InvariantCulture),
         EndDate = p.EndDate.ToString(DateFormat, CultureInfo.InvariantCulture),
         Status = p.Status,
+        YearStartDate = p.YearStartDate?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? string.Empty,
+        YearEndDate = p.YearEndDate?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? string.Empty,
     };
 
     private static Guid ParseId(string value, string field) =>
